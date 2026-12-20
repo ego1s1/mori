@@ -26,6 +26,9 @@ enum class MoriEnterKind {
     /** Bottom chrome bars slide up into place. */
     CHROME_BOTTOM,
 
+    /** Toolbar rows slide up into place. */
+    TOOLBAR,
+
     /** Search field expands downward. */
     SEARCH,
 
@@ -44,6 +47,9 @@ enum class MoriEnterKind {
 
     /** Plain fade for content arrivals (grids, detail bodies, counters). */
     FADE,
+
+    /** Dialog/popups scale in from 85% with a hero spring (dictionary, confirms). */
+    DIALOG_POP,
 }
 
 /** Entrance for [kind] under the current motion setting. */
@@ -55,10 +61,11 @@ fun MoriMotion.enter(kind: MoriEnterKind): EnterTransition {
             return@remember fadeIn(animationSpec = calmFade())
         }
         when (kind) {
-            MoriEnterKind.CHROME_TOP -> fadeIn(animationSpec = defaultEffectsSpec()) +
-                slideInVertically(animationSpec = defaultSpatialSpec()) { -it / 2 }
-            MoriEnterKind.CHROME_BOTTOM -> fadeIn(animationSpec = defaultEffectsSpec()) +
-                slideInVertically(animationSpec = defaultSpatialSpec()) { it / 2 }
+            MoriEnterKind.CHROME_TOP -> fadeIn(animationSpec = chromeEnterSpec()) +
+                slideInVertically(animationSpec = chromeEnterSpec()) { -it / 2 }
+            MoriEnterKind.CHROME_BOTTOM, MoriEnterKind.TOOLBAR ->
+                fadeIn(animationSpec = chromeEnterSpec()) +
+                    slideInVertically(animationSpec = chromeEnterSpec()) { it / 2 }
             MoriEnterKind.SEARCH -> fadeIn(animationSpec = defaultEffectsSpec()) +
                 expandVertically(animationSpec = defaultSpatialSpec())
             MoriEnterKind.FAB -> fadeIn(animationSpec = defaultEffectsSpec()) +
@@ -68,6 +75,8 @@ fun MoriMotion.enter(kind: MoriEnterKind): EnterTransition {
             MoriEnterKind.FADE_THROUGH -> fadeIn(animationSpec = defaultEffectsSpec()) +
                 scaleIn(animationSpec = defaultSpatialSpec(), initialScale = 0.98f)
             MoriEnterKind.FADE -> fadeIn(animationSpec = defaultEffectsSpec())
+            MoriEnterKind.DIALOG_POP -> fadeIn(animationSpec = defaultEffectsSpec()) +
+                scaleIn(animationSpec = heroSpring(), initialScale = 0.85f)
         }
     }
 }
@@ -81,10 +90,11 @@ fun MoriMotion.exit(kind: MoriEnterKind): ExitTransition {
             return@remember fadeOut(animationSpec = calmFade())
         }
         when (kind) {
-            MoriEnterKind.CHROME_TOP -> fadeOut(animationSpec = defaultEffectsSpec()) +
-                slideOutVertically(animationSpec = defaultSpatialSpec()) { -it / 2 }
-            MoriEnterKind.CHROME_BOTTOM -> fadeOut(animationSpec = defaultEffectsSpec()) +
-                slideOutVertically(animationSpec = defaultSpatialSpec()) { it / 2 }
+            MoriEnterKind.CHROME_TOP -> fadeOut(animationSpec = chromeExitSpec()) +
+                slideOutVertically(animationSpec = chromeExitSpec()) { -it / 2 }
+            MoriEnterKind.CHROME_BOTTOM, MoriEnterKind.TOOLBAR ->
+                fadeOut(animationSpec = chromeExitSpec()) +
+                    slideOutVertically(animationSpec = chromeExitSpec()) { it / 2 }
             MoriEnterKind.SEARCH -> fadeOut(animationSpec = defaultEffectsSpec()) +
                 shrinkVertically(animationSpec = defaultSpatialSpec())
             MoriEnterKind.FAB -> fadeOut(animationSpec = defaultEffectsSpec()) +
@@ -95,6 +105,8 @@ fun MoriMotion.exit(kind: MoriEnterKind): ExitTransition {
                 slideOutVertically(animationSpec = defaultSpatialSpec()) { it / 4 }
             MoriEnterKind.FADE_THROUGH -> fadeOut(animationSpec = defaultEffectsSpec())
             MoriEnterKind.FADE -> fadeOut(animationSpec = defaultEffectsSpec())
+            MoriEnterKind.DIALOG_POP -> fadeOut(animationSpec = defaultEffectsSpec()) +
+                scaleOut(animationSpec = heroSpring(), targetScale = 0.85f)
         }
     }
 }

@@ -108,7 +108,8 @@ internal fun Modifier.zoomPan(
             return c + (local - c) * getScale() + getOffset()
         }
         try {
-            while (true) {
+            var active = true
+            while (active) {
                 val event = awaitPointerEvent()
                 for (change in event.changes) {
                     if (change.pressed && !change.previousPressed) {
@@ -117,6 +118,7 @@ internal fun Modifier.zoomPan(
                 }
                 val pressed = event.changes.filter { it.pressed }
                 event.changes.filter { !it.pressed }.forEach { downs.remove(it.id) }
+                var skipEvent = false
                 if (pressed.size != prevCount && pressed.isNotEmpty()) {
                     // Fresh finger(s): snapshot the baseline at contact time so
                     // the slop-crossing move pans from the down point instead
@@ -143,10 +145,12 @@ internal fun Modifier.zoomPan(
                         // takes over instead of fighting it.
                         quickScale?.disarm()
                         edgePassThrough = false
-                        continue
+                        skipEvent = true
                     }
                 }
-                if (pressed.isEmpty()) {
+                if (skipEvent) {
+                    // Mid-gesture finger count changed; wait for next event.
+                } else if (pressed.isEmpty()) {
                     // All fingers up: a fast single-finger pan keeps going
                     // with momentum instead of stopping dead. Turns, pinches
                     // and fit-scale have nothing to glide.
@@ -169,193 +173,183 @@ internal fun Modifier.zoomPan(
                             onFlingEnd(velocity)
                         }
                     }
-                    break
-                }
-                if (!pastSlop) {
-                    // Tap-friendly: claim nothing until someone actually drifts.
-                    // Pointer coords arrive in the layer's local (unscaled)
-                    // space, so drift must be scaled to screen px before it is
-                    // compared with the screen-space engage budget — otherwise
-                    // the dead zone grows with zoom and pan feels stuck.
-                    val engageScale = getScale()
-                    var drifted = false
-                    for (change in pressed) {
-                        val start = downs[change.id] ?: change.position
-                        if ((change.position - start).getDistance() * engageScale > engageSlop) {
-                            drifted = true
-                            break
+                    active = false
+                } else {
+                    if (!pastSlop) {
+                        // Tap-friendly: claim nothing until someone actually drifts.
+                        // Pointer coords arrive in the layer's local (unscaled)
+                        // space, so drift must be scaled to screen px before it is
+                        // compared with the screen-space engage budget — otherwise
+                        // the dead zone grows with zoom and pan feels stuck.
+                        val engageScale = getScale()
+                        val drifted = pressed.any { change ->
+                            val start = downs[change.id] ?: change.position
+                            (change.position - start).getDistance() * engageScale > engageSlop
                         }
-                    }
-                    if (!drifted) continue
-                    pastSlop = true
-                    onCancelMotion()
-                    if (pressed.size == 1) {
-                        val scaleAtEngage = getScale()
-                        flingAnchor = toScreen(pressed.first().position)
-                        // Edge-start pass-through: a fresh gesture that begins
-                        // already clamped and pushes further outward belongs
-                        // to the pager outright — claim nothing all gesture
-                        // so it drags natively with the finger. Pulling back
-                        // pans instead.
-                        val first = pressed.first()
-                        val start = downs[first.id] ?: first.position
-                        val dx = (first.position.x - start.x) * scaleAtEngage
-                        edgePassThrough = swipeToTurn && scaleAtEngage > 1f &&
-                            isOutwardPush(getOffset().x, scaleAtEngage, size.width.toFloat(), dx)
-                    }
-                }
-                if (edgePassThrough) {
-                    // Pager owns this gesture: track baselines only, consume
-                    // nothing, so its drag starts on unconsumed slop.
-                    prevScreenCentroid = toScreen(centroidOf(pressed))
-                    prevDist = spreadOf(pressed) * getScale()
-                    continue
-                }
-                val multi = pressed.size > 1
-                val scaleNow = getScale()
-                if (quickScale?.armed == true && !multi) {
-                    // Double-tap-hold-drag: vertical travel zooms continuously
-                    // around the armed point instead of panning. Horizontal
-                    // drift is ignored; a second finger disarms above.
-                    val thresholdPx = QUICK_SCALE_THRESHOLD_DP * density
-                    val screenCentroid = toScreen(centroidOf(pressed))
-                    val y = screenCentroid.y
-                    if (quickScale.lastDistance < 0f) {
-                        quickScale.lastDistance = abs(quickScale.startY - y) * 2f + thresholdPx
-                    }
-                    val dist = abs(quickScale.startY - y) * 2f + thresholdPx
-                    val mult = quickScaleMultiplier(dist, quickScale.lastDistance, y > prevScreenCentroid.y)
-                    if (mult != 1f) {
-                        if (!quickScale.moved) {
+                        if (drifted) {
+                            pastSlop = true
                             onCancelMotion()
+                            if (pressed.size == 1) {
+                                val scaleAtEngage = getScale()
+                                flingAnchor = toScreen(pressed.first().position)
+                                // Edge-start pass-through: a fresh gesture that begins
+                                // already clamped and pushes further outward belongs
+                                // to the pager outright — claim nothing all gesture
+                                // so it drags natively with the finger. Pulling back
+                                // pans instead.
+                                val first = pressed.first()
+                                val start = downs[first.id] ?: first.position
+                                val dx = (first.position.x - start.x) * scaleAtEngage
+                                edgePassThrough = swipeToTurn && scaleAtEngage > 1f &&
+                                    isOutwardPush(getOffset().x, scaleAtEngage, size.width.toFloat(), dx)
+                            }
                         }
-                        quickScale.markMoved()
-                        val newScale = (scaleNow * mult).coerceIn(1f, maxZoom)
+                    }
+                    val multi = pressed.size > 1
+                    val scaleNow = getScale()
+                    if (!pastSlop) {
+                        // Still within touch slop.
+                    } else if (edgePassThrough) {
+                        // Pager owns this gesture: track baselines only, consume
+                        // nothing, so its drag starts on unconsumed slop.
+                        prevScreenCentroid = toScreen(centroidOf(pressed))
+                        prevDist = spreadOf(pressed) * getScale()
+                    } else if (quickScale?.armed == true && !multi) {
+                        // Double-tap-hold-drag: vertical travel zooms continuously
+                        // around the armed point instead of panning. Horizontal
+                        // drift is ignored; a second finger disarms above.
+                        val thresholdPx = QUICK_SCALE_THRESHOLD_DP * density
+                        val screenCentroid = toScreen(centroidOf(pressed))
+                        val y = screenCentroid.y
+                        if (quickScale.lastDistance < 0f) {
+                            quickScale.lastDistance = abs(quickScale.startY - y) * 2f + thresholdPx
+                        }
+                        val dist = abs(quickScale.startY - y) * 2f + thresholdPx
+                        val mult = quickScaleMultiplier(dist, quickScale.lastDistance, y > prevScreenCentroid.y)
+                        if (mult != 1f) {
+                            if (!quickScale.moved) {
+                                onCancelMotion()
+                            }
+                            quickScale.markMoved()
+                            val newScale = (scaleNow * mult).coerceIn(1f, maxZoom)
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            // Keep the armed content point fixed while scaling, plus
+                            // 1:1 screen-space finger follow (feedback-free: the
+                            // anchor is a stored content coord, the delta is a true
+                            // screen delta).
+                            val cur = getOffset()
+                            val uAnchor = quickScale.anchor - center
+                            val rawTarget = cur + uAnchor * (scaleNow - newScale) +
+                                (screenCentroid - prevScreenCentroid)
+                            val viewport = viewportSize?.invoke() ?: Size(size.width.toFloat(), size.height.toFloat())
+                            val target = clampPan(
+                                rawTarget,
+                                newScale,
+                                size.width.toFloat(),
+                                size.height.toFloat(),
+                                viewport.width,
+                                viewport.height,
+                            )
+                            if (target != cur || newScale != scaleNow) {
+                                setScale(newScale)
+                                setOffset(target)
+                                for (change in pressed) {
+                                    change.consume()
+                                }
+                            }
+                        }
+                        quickScale.sampleSpan(dist)
+                        prevScreenCentroid = screenCentroid
+                        prevDist = spreadOf(pressed) * getScale()
+                    } else if (!multi && scaleNow <= 1f) {
+                        // Fit: single-finger drags belong to the pager. Touch nothing.
+                        prevScreenCentroid = toScreen(centroidOf(pressed))
+                        prevDist = spreadOf(pressed) * getScale()
+                    } else {
+                        val (localCentroid, dist) = centroidAndSpread(pressed)
+                        // Screen spread = local spread * scale: pointer coords are in
+                        // the layer's scaled space, so comparing local spreads fed our
+                        // own scale change back into the pinch ratio and the zoom
+                        // flickered. Screen spread is feedback-free.
+                        val screenSpread = dist * scaleNow
+                        val zoom = if (multi && prevDist > 0f) screenSpread / prevDist else 1f
+                        val targetScale = (scaleNow * zoom).coerceIn(1f, maxZoom)
                         val center = Offset(size.width / 2f, size.height / 2f)
-                        // Keep the armed content point fixed while scaling, plus
-                        // 1:1 screen-space finger follow (feedback-free: the
-                        // anchor is a stored content coord, the delta is a true
-                        // screen delta).
+                        // Screen-space, feedback-free: keep the content point under the
+                        // centroid while zooming, and move 1:1 with the finger while
+                        // panning. `screenCentroid` is the finger's true screen position
+                        // reconstructed from the layer transform, so the page's own
+                        // translation can never feed back into the delta (that feedback
+                        // sign-flipped every frame and made slow pans shake).
                         val cur = getOffset()
-                        val uAnchor = quickScale.anchor - center
-                        val rawTarget = cur + uAnchor * (scaleNow - newScale) +
-                            (screenCentroid - prevScreenCentroid)
+                        val screenCentroid = toScreen(localCentroid)
+                        val rawTarget = zoomPanTarget(
+                            current = cur,
+                            screenCentroidNow = screenCentroid,
+                            screenCentroidPrev = prevScreenCentroid,
+                            center = center,
+                            scaleNow = scaleNow,
+                            targetScale = targetScale,
+                        )
                         val viewport = viewportSize?.invoke() ?: Size(size.width.toFloat(), size.height.toFloat())
                         val target = clampPan(
                             rawTarget,
-                            newScale,
+                            targetScale,
                             size.width.toFloat(),
                             size.height.toFloat(),
                             viewport.width,
                             viewport.height,
                         )
-                        if (target != cur || newScale != scaleNow) {
-                            setScale(newScale)
-                            setOffset(target)
-                            for (change in pressed) {
-                                change.consume()
-                            }
+                        // Hard stop with fallback: the clamp drops excess, which
+                        // accumulates toward the explicit turn below. A swipe that
+                        // started already clamped never reaches here — it passes
+                        // through to the pager above.
+                        val used = target != cur || targetScale != scaleNow
+                        if (!multi) {
+                            // Single-finger pan sample for release momentum, in screen
+                            // px so the fling gates and glide distance stay correct at
+                            // any zoom. Only the traveling finger feeds the tracker;
+                            // pinch samples would corrupt the release velocity.
+                            val single = pressed.first()
+                            val screenPos = toScreen(single.position)
+                            tracker.addPosition(single.uptimeMillis, screenPos)
+                            flingLast = screenPos
+                            singlePanned = true
                         }
-                    }
-                    quickScale.sampleSpan(dist)
-                    prevScreenCentroid = screenCentroid
-                    prevDist = spreadOf(pressed) * getScale()
-                    continue
-                }
-                if (!multi && scaleNow <= 1f) {
-                    // Fit: single-finger drags belong to the pager. Touch nothing.
-                    prevScreenCentroid = toScreen(centroidOf(pressed))
-                    prevDist = spreadOf(pressed) * getScale()
-                    continue
-                }
-                val (localCentroid, dist) = centroidAndSpread(pressed)
-                // Screen spread = local spread * scale: pointer coords are in
-                // the layer's scaled space, so comparing local spreads fed our
-                // own scale change back into the pinch ratio and the zoom
-                // flickered. Screen spread is feedback-free.
-                val screenSpread = dist * scaleNow
-                val zoom = if (multi && prevDist > 0f) screenSpread / prevDist else 1f
-                val targetScale = (scaleNow * zoom).coerceIn(1f, maxZoom)
-                val center = Offset(size.width / 2f, size.height / 2f)
-                // Screen-space, feedback-free: keep the content point under the
-                // centroid while zooming, and move 1:1 with the finger while
-                // panning. `screenCentroid` is the finger's true screen position
-                // reconstructed from the layer transform, so the page's own
-                // translation can never feed back into the delta (that feedback
-                // sign-flipped every frame and made slow pans shake).
-                val cur = getOffset()
-                val screenCentroid = toScreen(localCentroid)
-                val rawTarget = zoomPanTarget(
-                    current = cur,
-                    screenCentroidNow = screenCentroid,
-                    screenCentroidPrev = prevScreenCentroid,
-                    center = center,
-                    scaleNow = scaleNow,
-                    targetScale = targetScale,
-                )
-                val viewport = viewportSize?.invoke() ?: Size(size.width.toFloat(), size.height.toFloat())
-                val target = clampPan(
-                    rawTarget,
-                    targetScale,
-                    size.width.toFloat(),
-                    size.height.toFloat(),
-                    viewport.width,
-                    viewport.height,
-                )
-                // Hard stop with fallback: the clamp drops excess, which
-                // accumulates toward the explicit turn below. A swipe that
-                // started already clamped never reaches here — it passes
-                // through to the pager above.
-                val used = target != cur || targetScale != scaleNow
-                if (!multi) {
-                    // Single-finger pan sample for release momentum, in screen
-                    // px so the fling gates and glide distance stay correct at
-                    // any zoom. Only the traveling finger feeds the tracker;
-                    // pinch samples would corrupt the release velocity.
-                    val single = pressed.first()
-                    val screenPos = toScreen(single.position)
-                    tracker.addPosition(single.uptimeMillis, screenPos)
-                    flingLast = screenPos
-                    singlePanned = true
-                }
-                if (used && target.x.isFinite() && target.y.isFinite()) {
-                    setScale(targetScale)
-                    setOffset(target)
-                }
-                // Own the gesture once engaged and not passing through: consume
-                // every change so the pager can neither steal a pan that is
-                // still moving nor start/stop flapping as the finger rides the
-                // clamp edge. Turning at the edge is the explicit budget below.
-                for (change in pressed) {
-                    change.consume()
-                }
-                if (!multi) {
-                    val travel = screenCentroid - prevScreenCentroid
-                    val horizontal = abs(travel.x) > abs(travel.y)
-                    edgeOvershoot = accumulateEdgeOvershoot(
-                        edgeOvershoot,
-                        excessX = rawTarget.x - target.x,
-                        clampedX = target.x,
-                        horizontalPush = horizontal,
-                    )
-                    if (!turned && edgeOvershoot >= edgeTurnExtraPx) {
-                        turned = true
-                        onEdgeTurn(edgeTurnForward(rawTarget.x - target.x, direction))
+                        if (used && target.x.isFinite() && target.y.isFinite()) {
+                            setScale(targetScale)
+                            setOffset(target)
+                        }
+                        // Own the gesture once engaged and not passing through: consume
+                        // every change so the pager can neither steal a pan that is
+                        // still moving nor start/stop flapping as the finger rides the
+                        // clamp edge. Turning at the edge is the explicit budget below.
                         for (change in pressed) {
                             change.consume()
                         }
-                        // Keep owning the gesture to the lift: bailing here
-                        // leaves the tail unconsumed and the pager drags the
-                        // same swipe, advancing a second page.
+                        if (!multi) {
+                            val travel = screenCentroid - prevScreenCentroid
+                            val horizontal = abs(travel.x) > abs(travel.y)
+                            edgeOvershoot = accumulateEdgeOvershoot(
+                                edgeOvershoot,
+                                excessX = rawTarget.x - target.x,
+                                clampedX = target.x,
+                                horizontalPush = horizontal,
+                            )
+                            if (!turned && edgeOvershoot >= edgeTurnExtraPx) {
+                                turned = true
+                                onEdgeTurn(edgeTurnForward(rawTarget.x - target.x, direction))
+                                for (change in pressed) {
+                                    change.consume()
+                                }
+                            }
+                        } else {
+                            edgeOvershoot = 0f
+                        }
                         prevScreenCentroid = screenCentroid
                         prevDist = screenSpread
-                        continue
                     }
-                } else {
-                    edgeOvershoot = 0f
                 }
-                prevScreenCentroid = screenCentroid
-                prevDist = screenSpread
             }
         } finally {
             // Gesture over (or detector gone): the pager may scroll again.

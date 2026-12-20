@@ -9,6 +9,7 @@ import com.mori.core.data.DuplicateCollectionNameException
 import com.mori.core.model.Comic
 import com.mori.feature.detail.api.DetailRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -142,14 +143,15 @@ internal class DetailViewModel @Inject constructor(
             // Serialized with refresh: a toggle racing a rescan/prune must
             // not read a stale membership set and flip the wrong way.
             refreshMutex.withLock {
-                try {
+                runCatching {
                     val members = repository.observeComicCollections(args.comicId).first()
                     if (collectionId in members) {
                         repository.removeFromCollection(collectionId, args.comicId)
                     } else {
                         repository.addToCollection(collectionId, args.comicId)
                     }
-                } catch (e: Exception) {
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
                     messageChannel.send(DetailMessage.ShelfFailed)
                 }
             }
@@ -160,13 +162,15 @@ internal class DetailViewModel @Inject constructor(
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         viewModelScope.launch {
-            try {
+            runCatching {
                 val id = repository.createCollection(trimmed)
                 repository.addToCollection(id, args.comicId)
-            } catch (e: DuplicateCollectionNameException) {
-                messageChannel.send(DetailMessage.ShelfNameTaken)
-            } catch (e: Exception) {
-                messageChannel.send(DetailMessage.ShelfFailed)
+            }.onFailure { error ->
+                when (error) {
+                    is CancellationException -> throw error
+                    is DuplicateCollectionNameException -> messageChannel.send(DetailMessage.ShelfNameTaken)
+                    else -> messageChannel.send(DetailMessage.ShelfFailed)
+                }
             }
         }
     }
@@ -176,14 +180,17 @@ internal class DetailViewModel @Inject constructor(
             refreshMutex.withLock {
                 refreshing.value = true
                 try {
-                    // A null return means the document vanished: surface it like
-                    // any other rescan failure instead of clearing the spinner
-                    // silently.
-                    if (repository.refreshComic(args.comicId) == null) {
+                    runCatching {
+                        // A null return means the document vanished: surface it like
+                        // any other rescan failure instead of clearing the spinner
+                        // silently.
+                        if (repository.refreshComic(args.comicId) == null) {
+                            messageChannel.send(DetailMessage.RescanFailed)
+                        }
+                    }.onFailure { error ->
+                        if (error is CancellationException) throw error
                         messageChannel.send(DetailMessage.RescanFailed)
                     }
-                } catch (e: Exception) {
-                    messageChannel.send(DetailMessage.RescanFailed)
                 } finally {
                     refreshing.value = false
                 }
@@ -197,10 +204,11 @@ internal class DetailViewModel @Inject constructor(
                 // Second confirm while the first is in flight is a no-op:
                 // the row is already going away.
                 if (removed.value) return@withLock
-                try {
+                runCatching {
                     repository.removeComic(args.comicId)
                     removed.value = true
-                } catch (e: Exception) {
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
                     confirmRemove.value = false
                     messageChannel.send(DetailMessage.RemoveFailed)
                 }

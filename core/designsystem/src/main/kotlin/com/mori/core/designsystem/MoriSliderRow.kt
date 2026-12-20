@@ -1,11 +1,13 @@
 package com.mori.core.designsystem
 
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -27,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -38,6 +42,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
@@ -66,19 +71,23 @@ fun MoriSliderRow(
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val dragged by source.collectIsDraggedAsState()
     var lastTickBucket by remember { mutableIntStateOf(Int.MIN_VALUE) }
+    // Draft thumb while dragging: DataStore-backed `value` lags behind the
+    // gesture (write coalescing), so rendering it directly makes the thumb
+    // snap back. Track the gesture locally; resync when the drag ends or an
+    // external change lands while idle.
+    var draft by remember { mutableFloatStateOf(value) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(value) {
+        if (!dragging) draft = value
+    }
 
     // Quantized scrub ticks: one FrequentTick per twentieth of travel.
-    LaunchedEffect(value, dragged) {
+    LaunchedEffect(draft, dragged) {
         if (!dragged) {
             lastTickBucket = Int.MIN_VALUE
             return@LaunchedEffect
         }
-        val span = valueRange.endInclusive - valueRange.start
-        val bucket = if (span <= 0f) {
-            0
-        } else {
-            ((value - valueRange.start) / span * SCRUB_TICK_SEGMENTS).toInt()
-        }
+        val bucket = computeScrubBucket(draft, valueRange)
         if (bucket != lastTickBucket) {
             lastTickBucket = bucket
             haptics(MoriHaptic.FrequentTick)
@@ -102,10 +111,16 @@ fun MoriSliderRow(
             }
         }
         Slider(
-            value = value,
-            onValueChange = onValueChange,
+            value = draft,
+            onValueChange = {
+                dragging = true
+                draft = it
+                onValueChange(it)
+            },
             valueRange = valueRange,
             onValueChangeFinished = {
+                dragging = false
+                draft = draft.coerceIn(valueRange.start, valueRange.endInclusive)
                 haptics(MoriHaptic.Tick)
                 onValueChangeFinished()
             },
@@ -142,24 +157,32 @@ fun MoriSquigglyTrack(
     inactiveTrackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
     stopIndicatorColor: Color = MaterialTheme.colorScheme.outlineVariant,
 ) {
+    val expressiveMotion = LocalExpressiveMotionEnabled.current
     val isDragging = sliderState.isDragging
-    val targetAmplitude = if (isDragging) 4.5.dp else 3.dp
+    val targetAmplitude = if (isDragging && expressiveMotion) 4.5.dp else 3.dp
     val amplitude by animateDpAsState(
         targetValue = targetAmplitude,
-        animationSpec = MoriMotion.defaultSpatialSpec(),
+        animationSpec = if (expressiveMotion) MoriMotion.defaultSpatialSpec() else MoriMotion.calmFade(),
         label = "squigglyAmp",
     )
 
-    val infiniteTransition = rememberInfiniteTransition(label = "squigglyWave")
-    val phase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "squigglyPhase",
-    )
+    val phase = if (expressiveMotion) {
+        val infiniteTransition = rememberInfiniteTransition(label = "squigglyWave")
+        val animatedPhase by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "squigglyPhase",
+        )
+        animatedPhase
+    } else {
+        0f
+    }
+
+    val path = remember { Path() }
 
     Canvas(
         modifier = modifier
@@ -193,7 +216,7 @@ fun MoriSquigglyTrack(
         // Active track (left of thumb)
         val activeEnd = (thumbX - thumbGapPx).coerceAtLeast(0f)
         if (activeEnd > 4.dp.toPx()) {
-            val path = Path()
+            path.reset()
             path.moveTo(0f, centerY)
             val step = 2.dp.toPx().coerceAtLeast(2f)
             var currentX = 0f
@@ -261,20 +284,23 @@ fun MoriSquigglySliderThumb(
     val isPressed by interactionSource.collectIsPressedAsState()
     val isDragging = sliderState.isDragging
     val active = isPressed || isDragging
+    val expressiveMotion = LocalExpressiveMotionEnabled.current
+    val thumbSpec: FiniteAnimationSpec<Dp> =
+        if (expressiveMotion) MoriMotion.defaultSpatialSpec() else snap()
 
     val width by animateDpAsState(
         targetValue = if (active) 6.dp else 4.dp,
-        animationSpec = MoriMotion.defaultSpatialSpec(),
+        animationSpec = thumbSpec,
         label = "thumbWidth",
     )
     val height by animateDpAsState(
         targetValue = if (active) 26.dp else 20.dp,
-        animationSpec = MoriMotion.defaultSpatialSpec(),
+        animationSpec = thumbSpec,
         label = "thumbHeight",
     )
     val cornerRadius by animateDpAsState(
         targetValue = if (active) 3.dp else 2.dp,
-        animationSpec = MoriMotion.defaultSpatialSpec(),
+        animationSpec = thumbSpec,
         label = "thumbCorner",
     )
 
@@ -288,4 +314,18 @@ fun MoriSquigglySliderThumb(
     )
 }
 
-private const val SCRUB_TICK_SEGMENTS = 20
+internal const val SCRUB_TICK_SEGMENTS = 20
+
+/**
+ * Pure function mapping a continuous slider value to discrete quantized tick buckets.
+ * Pure so it can be unit-tested without Android runtime.
+ */
+fun computeScrubBucket(
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    segments: Int = SCRUB_TICK_SEGMENTS,
+): Int {
+    val span = valueRange.endInclusive - valueRange.start
+    if (span <= 0f) return 0
+    return ((value - valueRange.start) / span * segments).toInt()
+}

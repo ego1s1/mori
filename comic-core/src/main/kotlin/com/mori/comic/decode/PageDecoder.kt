@@ -22,7 +22,14 @@ import com.mori.comic.model.PageDimensions
 class PageDecoder {
 
     /** Reads dimensions (and EXIF orientation) without decoding pixels. */
-    fun readDimensions(bytes: ByteArray, mediaType: MediaType): PageDimensions {
+    fun readDimensions(bytes: ByteArray, mediaType: MediaType): PageDimensions =
+        readDimensions(bytes, mediaType, readExif = true)
+
+    private fun readDimensions(
+        bytes: ByteArray,
+        mediaType: MediaType,
+        readExif: Boolean,
+    ): PageDimensions {
         if (bytes.isEmpty()) throw DecodeException("Cannot decode dimensions of empty image data")
         val options = boundsOptions()
         // Framework decoders may throw (not just return empty bounds) on
@@ -32,32 +39,38 @@ class PageDecoder {
             PageDimensions(options.outWidth, options.outHeight, mediaType)
         }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
             ?: throw DecodeException("Unable to decode image dimensions for $mediaType")
+        if (!readExif) return dimensions
         val orientation = readOrientation(bytes, mediaType)
-        return dimensions.copy(orientation = orientation)
+        return if (orientation == 1) dimensions else dimensions.copy(orientation = orientation)
     }
 
     /** Decodes the full page into a [DecodedPage], honoring [options]. */
     fun decode(bytes: ByteArray, mediaType: MediaType, options: DecodeOptions): DecodedPage {
-        val dimensions = readDimensions(bytes, mediaType)
-        checkPixelBudget(dimensions)
-        val sampleSize = chooseSampleSize(dimensions, options)
-        val bitmap = decodeSubsampled(bytes, sampleSize, options, dimensions)
-        // trimUniformMargins returns either the source or a new cropped bitmap;
-        // recycle the source only when a distinct copy was produced.
-        val final = if (options.cropMargins) {
-            val cropped = trimUniformMargins(bitmap)
-            if (cropped !== bitmap) bitmap.recycle()
-            cropped
-        } else {
-            bitmap
+        android.os.Trace.beginSection("mori.page.decode")
+        return try {
+            val dimensions = readDimensions(bytes, mediaType, readExif = options.respectExif)
+            checkPixelBudget(dimensions)
+            val sampleSize = chooseSampleSize(dimensions, options)
+            val bitmap = decodeSubsampled(bytes, sampleSize, options, dimensions)
+            // trimUniformMargins returns either the source or a new cropped bitmap;
+            // recycle the source only when a distinct copy was produced.
+            val final = if (options.cropMargins) {
+                val cropped = trimUniformMargins(bitmap)
+                if (cropped !== bitmap) bitmap.recycle()
+                cropped
+            } else {
+                bitmap
+            }
+            DecodedPage(
+                bitmap = final,
+                sourceWidth = dimensions.width,
+                sourceHeight = dimensions.height,
+                sampleSize = sampleSize,
+                mediaType = mediaType,
+            )
+        } finally {
+            android.os.Trace.endSection()
         }
-        return DecodedPage(
-            bitmap = final,
-            sourceWidth = dimensions.width,
-            sourceHeight = dimensions.height,
-            sampleSize = sampleSize,
-            mediaType = mediaType,
-        )
     }
 
     /**
@@ -87,12 +100,30 @@ class PageDecoder {
      * @return the decoded region with [DecodedPage.sampleRect] set to the clamped,
      *   sample-size-aligned region that was actually decoded.
      */
-    fun decodeRegion(        bytes: ByteArray,
+    fun decodeRegion(
+        bytes: ByteArray,
         mediaType: MediaType,
         region: Rect,
         options: DecodeOptions,
+    ): DecodedPage = decodeRegion(
+        bytes = bytes,
+        mediaType = mediaType,
+        region = region,
+        options = options,
+        dimensions = readDimensions(bytes, mediaType, readExif = false),
+    )
+
+    /**
+     * Variant of [decodeRegion] that reuses pre-probed [dimensions] to avoid
+     * re-parsing image bounds and EXIF headers.
+     */
+    fun decodeRegion(
+        bytes: ByteArray,
+        mediaType: MediaType,
+        region: Rect,
+        options: DecodeOptions,
+        dimensions: PageDimensions,
     ): DecodedPage {
-        val dimensions = readDimensions(bytes, mediaType)
         checkPixelBudget(dimensions)
         val clamped = region.intersectFull(dimensions)
         return if (decoderSupportsRegions(mediaType)) {

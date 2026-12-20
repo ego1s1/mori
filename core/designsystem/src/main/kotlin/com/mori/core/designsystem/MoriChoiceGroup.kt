@@ -4,11 +4,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -92,6 +93,10 @@ fun MoriChoiceGroup(
                     onSelect(index)
                 },
                 shapes = ToggleButtonDefaults.shapes(pill, pill, pill),
+                contentPadding = PaddingValues(
+                    horizontal = if (fillWidth) 10.dp else 16.dp,
+                    vertical = 10.dp,
+                ),
                 modifier = Modifier
                     .then(if (fillWidth) Modifier.weight(1f) else Modifier)
                     .testTag(testTagFor(option.label))
@@ -99,13 +104,13 @@ fun MoriChoiceGroup(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (option.icon != null) {
                         Icon(
                             imageVector = option.icon,
                             contentDescription = null,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                     Text(
@@ -116,6 +121,7 @@ fun MoriChoiceGroup(
                             MaterialTheme.typography.labelLarge
                         },
                         maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -154,6 +160,7 @@ fun MoriFilterPills(
                     onSelect(index)
                 },
                 shapes = ToggleButtonDefaults.shapes(CircleShape, CircleShape, CircleShape),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag(testTagFor(index))
@@ -167,6 +174,7 @@ fun MoriFilterPills(
                         MaterialTheme.typography.labelLarge
                     },
                     maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

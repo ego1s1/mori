@@ -22,17 +22,16 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mori.core.designsystem.LocalAppFonts
 import com.mori.core.designsystem.MoriLoadingIndicator
 import com.mori.core.designsystem.MoriScrimPill
+import com.mori.core.designsystem.MoriTextButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -111,13 +110,15 @@ internal fun ReaderOverviewSheetContent(
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars),
     ) {
+    val headlineSize = MaterialTheme.typography.headlineMedium.fontSize
+    val countSize = MaterialTheme.typography.titleLarge.fontSize
     Text(
         text = buildAnnotatedString {
             withStyle(
                 SpanStyle(
                     fontFamily = LocalAppFonts.current.topBarTitle,
                     fontWeight = FontWeight.Black,
-                    fontSize = 28.sp,
+                    fontSize = headlineSize,
                 ),
             ) {
                 append(stringResource(R.string.reader_overview_pages))
@@ -127,7 +128,7 @@ internal fun ReaderOverviewSheetContent(
                 SpanStyle(
                     fontFamily = LocalAppFonts.current.topBarTitle,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = countSize,
                     color = MaterialTheme.colorScheme.primary,
                 ),
             ) {
@@ -257,7 +258,7 @@ private fun OverviewThumb(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(28.dp),
                         )
-                        TextButton(onClick = { attempt++ }) {
+                        MoriTextButton(onClick = { attempt++ }) {
                             Text(stringResource(R.string.reader_page_retry))
                         }
                     }

@@ -1,5 +1,7 @@
 package com.mori.feature.reader.impl
 
+import android.app.ActivityManager
+import android.content.Context
 import android.view.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -16,28 +18,29 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -60,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -86,11 +90,14 @@ import com.mori.core.designsystem.MoriComicErrorCard
 import com.mori.core.designsystem.MoriEmphasized
 import com.mori.core.designsystem.MoriEnterKind
 import com.mori.core.designsystem.MoriErrorCard
+import com.mori.core.designsystem.MoriFilledTonalIconButton
 import com.mori.core.designsystem.MoriHaptic
 import com.mori.core.designsystem.MoriIcons
 import com.mori.core.designsystem.MoriLoading
 import com.mori.core.designsystem.MoriMotion
 import com.mori.core.designsystem.MoriScrimPill
+import com.mori.core.designsystem.MoriSquigglySliderThumb
+import com.mori.core.designsystem.MoriSquigglyTrack
 import com.mori.core.designsystem.MoriTheme
 import com.mori.core.designsystem.ThemePreviews
 import com.mori.core.designsystem.enter
@@ -154,6 +161,8 @@ internal fun ReaderScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val layoutDirection = LocalLayoutDirection.current
+
     Surface(
         modifier = modifier.fillMaxSize(),
         // Pure-black bed: pages and letterboxing assume Black, so a themed
@@ -191,6 +200,7 @@ internal fun ReaderScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderContent(
     state: ReaderUiState.Ready,
@@ -284,12 +294,14 @@ private fun ReaderContent(
     // Mirrors ReaderBottomChrome's local `scrub != null` (slider held but drag
     // detection lagging); updated via onScrubChange below.
     var chromeScrubHeld by remember { mutableStateOf(false) }
-    val onChromeAction: (ReaderAction) -> Unit = { action ->
-        when (action) {
-            ReaderAction.HideChrome, ReaderAction.ToggleChrome -> Unit
-            else -> chromeInteractionEpoch++
+    val onChromeAction = remember(onAction) {
+        { action: ReaderAction ->
+            when (action) {
+                ReaderAction.HideChrome, ReaderAction.ToggleChrome -> Unit
+                else -> chromeInteractionEpoch++
+            }
+            onAction(action)
         }
-        onAction(action)
     }
 
     // Auto-hide chrome after a moment of stillness, but never mid-scrub.
@@ -302,11 +314,13 @@ private fun ReaderContent(
 
     // Single zone dispatcher shared by pages and the container fallback below,
     // so every tap resolves exactly once.
-    val handleZone: (ReaderZone) -> Unit = { zone ->
-        when (zone) {
-            ReaderZone.PREV -> onAction(ReaderAction.PrevPage)
-            ReaderZone.NEXT -> onAction(ReaderAction.NextPage)
-            ReaderZone.MENU -> onAction(ReaderAction.ToggleChrome)
+    val handleZone = remember(onAction) {
+        { zone: ReaderZone ->
+            when (zone) {
+                ReaderZone.PREV -> onAction(ReaderAction.PrevPage)
+                ReaderZone.NEXT -> onAction(ReaderAction.NextPage)
+                ReaderZone.MENU -> onAction(ReaderAction.ToggleChrome)
+            }
         }
     }
 
@@ -391,10 +405,15 @@ private fun ReaderContent(
                     stringResource(R.string.reader_pager_description, state.currentPage, state.pageCount)
                 val nextLabel = stringResource(R.string.reader_next_page)
                 val prevLabel = stringResource(R.string.reader_previous_page)
+                val beyondViewportPageCount = remember(context) {
+                    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                    if (am?.isLowRamDevice == true) 1 else 2
+                }
+                val onPinchingChange = remember { { active: Boolean -> pinching = active } }
                 HorizontalPager(
                     state = pagerState,
                     reverseLayout = rtl,
-                    beyondViewportPageCount = 1,
+                    beyondViewportPageCount = beyondViewportPageCount,
                     userScrollEnabled = state.swipeToTurn && !pinching,
                     modifier = Modifier
                         .width(pageWidth)
@@ -433,7 +452,7 @@ private fun ReaderContent(
                             swipeToTurn = state.swipeToTurn,
                             navMode = state.navMode,
                             invertMode = state.invertTaps,
-                            onPinchingChange = { pinching = it },
+                            onPinchingChange = onPinchingChange,
                             onEdgeTurn = { forward ->
                                 if (state.swipeToTurn) {
                                     onAction(if (forward) ReaderAction.NextPage else ReaderAction.PrevPage)
@@ -558,8 +577,8 @@ private fun ReaderContent(
                 modifier = Modifier
                     .padding(
                         bottom = 24.dp +
-                                WindowInsets.safeDrawing.asPaddingValues()
-                                    .calculateBottomPadding(),
+                            WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues()
+                                .calculateBottomPadding(),
                     )
                     .testTag(ReaderTestTags.PageCounter),
             )
@@ -567,6 +586,7 @@ private fun ReaderContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReaderTopBar(
     title: String,
@@ -577,9 +597,11 @@ private fun ReaderTopBar(
     onBookmarkClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val safeDrawing = WindowInsets.safeDrawing.asPaddingValues()
+    val safeDrawing = WindowInsets.statusBarsIgnoringVisibility
+        .union(WindowInsets.displayCutout)
+        .asPaddingValues()
+
     val layoutDirection = LocalLayoutDirection.current
-    val haptics = rememberMoriHaptics()
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.95f),
@@ -610,11 +632,8 @@ private fun ReaderTopBar(
                     bottom = 10.dp,
                 ),
         ) {
-            FilledTonalIconButton(
-                onClick = {
-                    haptics(MoriHaptic.Select)
-                    onBackClick()
-                },
+            MoriFilledTonalIconButton(
+                onClick = onBackClick,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                     contentColor = MaterialTheme.colorScheme.onSurface,
@@ -651,11 +670,8 @@ private fun ReaderTopBar(
             } else {
                 stringResource(R.string.reader_bookmark)
             }
-            FilledTonalIconButton(
-                onClick = {
-                    haptics(MoriHaptic.Select)
-                    onBookmarkClick()
-                },
+            MoriFilledTonalIconButton(
+                onClick = onBookmarkClick,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = if (bookmarked) {
                         MaterialTheme.colorScheme.primaryContainer
@@ -696,7 +712,11 @@ private fun ReaderTopBar(
 }
 
 @Composable
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(
+    androidx.compose.ui.ExperimentalComposeUiApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    ExperimentalLayoutApi::class,
+)
 private fun ReaderBottomChrome(
     pageIndex: Int,
     pageCount: Int,
@@ -731,9 +751,6 @@ private fun ReaderBottomChrome(
         }
     }
 
-    var scrub by remember(pageCount) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(scrub) { onScrubChange(scrub != null) }
-
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -744,170 +761,25 @@ private fun ReaderBottomChrome(
             .padding(horizontal = 16.dp)
             .padding(
                 bottom = 16.dp +
-                        WindowInsets.safeDrawing.asPaddingValues()
-                            .calculateBottomPadding(),
+                    WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues()
+                        .calculateBottomPadding(),
             ),
     ) {
-        // Floating live tooltip bubble while scrubbing
-        AnimatedVisibility(
-            visible = scrub != null,
-            enter = fadeIn(MoriMotion.defaultEffectsSpec()) + scaleIn(
-                MoriMotion.defaultSpatialSpec(),
-                initialScale = 0.85f,
-            ),
-            exit = fadeOut(MoriMotion.defaultEffectsSpec()) + scaleOut(
-                MoriMotion.defaultSpatialSpec(),
-                targetScale = 0.85f,
-            ),
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shadowElevation = 6.dp,
-                tonalElevation = 6.dp,
-            ) {
-                Text(
-                    text = stringResource(R.string.reader_counter, (scrub ?: pageIndex) + 1, pageCount),
-                    style = MoriEmphasized.labelLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
-            }
-        }
-
-        // Mihon-inspired Floating Scrubber Island (when more than 1 page)
-        if (pageCount > 1) {
-            CompositionLocalProvider(LocalLayoutDirection provides rowDirection) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    FilledTonalIconButton(
-                        onClick = {
-                            haptics(MoriHaptic.Select)
-                            onAction(leadingAction.first)
-                        },
-                        enabled = isNavigationEnabled(leadingAction.first, pageIndex, pageCount),
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                        ),
-                        modifier = Modifier
-                            .size(CHROME_CONTROL_SIZE)
-                            .testTag(ReaderTestTags.Prev)
-                            .semantics {
-                                onClick(label = leadingAction.third, action = null)
-                            },
-                    ) {
-                        Icon(
-                            imageVector = leadingAction.second,
-                            contentDescription = leadingAction.third,
-                        )
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
-                        tonalElevation = 4.dp,
-                        shadowElevation = 6.dp,
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
-                        ),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.CenterEnd) {
-                                Text(
-                                    text = ((scrub ?: pageIndex) + 1).toString(),
-                                    style = MoriEmphasized.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = pageCount.toString(),
-                                    style = MoriEmphasized.titleMedium,
-                                    color = Color.Transparent,
-                                    modifier = Modifier.semantics { hideFromAccessibility() },
-                                )
-                            }
-                            val scrubDescription = stringResource(
-                                R.string.reader_pager_description,
-                                (scrub ?: pageIndex) + 1,
-                                pageCount,
-                            )
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Slider(
-                                    value = (scrub ?: pageIndex).toFloat(),
-                                    onValueChange = {
-                                        val nextScrub = it.roundToInt()
-                                        if (nextScrub != scrub) {
-                                            haptics(MoriHaptic.FrequentTick)
-                                        }
-                                        scrub = nextScrub
-                                    },
-                                    onValueChangeFinished = {
-                                        haptics(MoriHaptic.Select)
-                                        scrub?.let { onAction(ReaderAction.SeekPage(it)) }
-                                        scrub = null
-                                    },
-                                    valueRange = 0f..(pageCount - 1).coerceAtLeast(1).toFloat(),
-                                    steps = 0,
-                                    interactionSource = sliderInteraction,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag(ReaderTestTags.Slider)
-                                        .semantics {
-                                            contentDescription = scrubDescription
-                                        },
-                                )
-                            }
-                            Text(
-                                text = pageCount.toString(),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-
-                    FilledTonalIconButton(
-                        onClick = {
-                            haptics(MoriHaptic.Select)
-                            onAction(trailingAction.first)
-                        },
-                        enabled = isNavigationEnabled(trailingAction.first, pageIndex, pageCount),
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
-                            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
-                        ),
-                        modifier = Modifier
-                            .size(CHROME_CONTROL_SIZE)
-                            .testTag(ReaderTestTags.Next)
-                            .semantics {
-                                onClick(label = trailingAction.third, action = null)
-                            },
-                    ) {
-                        Icon(
-                            imageVector = trailingAction.second,
-                            contentDescription = trailingAction.third,
-                        )
-                    }
-                }
-            }
-        }
+        ReaderScrubberSection(
+            pageIndex = pageIndex,
+            pageCount = pageCount,
+            rowDirection = rowDirection,
+            leadingAction = leadingAction,
+            trailingAction = trailingAction,
+            sliderInteraction = sliderInteraction,
+            onAction = onAction,
+            onScrubChange = onScrubChange,
+        )
 
         // Floating Action Dock - Single Elevated Segmented Dock
-        Surface(
+        val layoutDirection = LocalLayoutDirection.current
+
+    Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
             tonalElevation = 4.dp,
@@ -934,11 +806,10 @@ private fun ReaderBottomChrome(
                 } else {
                     stringResource(R.string.reader_direction_ltr)
                 }
-                val segmentShape = RoundedCornerShape(14.dp)
+                val segmentShape = MaterialTheme.shapes.medium
 
-                FilledTonalIconButton(
+                MoriFilledTonalIconButton(
                     onClick = {
-                        haptics(MoriHaptic.Select)
                         val next = when (direction) {
                             ReadingDirection.LEFT_TO_RIGHT -> ReadingDirection.RIGHT_TO_LEFT
                             ReadingDirection.RIGHT_TO_LEFT -> ReadingDirection.LEFT_TO_RIGHT
@@ -972,9 +843,8 @@ private fun ReaderBottomChrome(
                     PageFit.HEIGHT -> stringResource(R.string.reader_fit_height)
                     PageFit.ORIGINAL -> stringResource(R.string.reader_fit_original)
                 }
-                FilledTonalIconButton(
+                MoriFilledTonalIconButton(
                     onClick = {
-                        haptics(MoriHaptic.Select)
                         val next = when (pageFit) {
                             PageFit.WIDTH -> PageFit.HEIGHT
                             PageFit.HEIGHT -> PageFit.ORIGINAL
@@ -1009,12 +879,19 @@ private fun ReaderBottomChrome(
                 } else {
                     stringResource(R.string.reader_crop_title)
                 }
+                val expressiveMotion = LocalExpressiveMotionEnabled.current
+                val cropColorSpec = if (expressiveMotion) {
+                    MoriMotion.defaultEffectsSpec<Color>()
+                } else {
+                    MoriMotion.calmFade()
+                }
                 val cropContainerColor by animateColorAsState(
                     targetValue = if (cropMargins) {
                         MaterialTheme.colorScheme.primaryContainer
                     } else {
                         Color.Transparent
                     },
+                    animationSpec = cropColorSpec,
                     label = "cropContainerColor",
                 )
                 val cropContentColor by animateColorAsState(
@@ -1023,13 +900,11 @@ private fun ReaderBottomChrome(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
+                    animationSpec = cropColorSpec,
                     label = "cropContentColor",
                 )
-                FilledTonalIconButton(
-                    onClick = {
-                        haptics(MoriHaptic.Select)
-                        onAction(ReaderAction.ToggleCrop)
-                    },
+                MoriFilledTonalIconButton(
+                    onClick = { onAction(ReaderAction.ToggleCrop) },
                     shape = segmentShape,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = cropContainerColor,
@@ -1051,11 +926,8 @@ private fun ReaderBottomChrome(
 
                 DockDivider()
 
-                FilledTonalIconButton(
-                    onClick = {
-                        haptics(MoriHaptic.Select)
-                        onAction(ReaderAction.OpenOverview)
-                    },
+                MoriFilledTonalIconButton(
+                    onClick = { onAction(ReaderAction.OpenOverview) },
                     shape = segmentShape,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = Color.Transparent,
@@ -1073,11 +945,8 @@ private fun ReaderBottomChrome(
 
                 DockDivider()
 
-                FilledTonalIconButton(
-                    onClick = {
-                        haptics(MoriHaptic.Select)
-                        onAction(ReaderAction.OpenSettings)
-                    },
+                MoriFilledTonalIconButton(
+                    onClick = { onAction(ReaderAction.OpenSettings) },
                     shape = segmentShape,
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = Color.Transparent,
@@ -1090,6 +959,185 @@ private fun ReaderBottomChrome(
                     Icon(
                         imageVector = MoriIcons.Settings,
                         contentDescription = stringResource(R.string.reader_settings),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ReaderScrubberSection(
+    pageIndex: Int,
+    pageCount: Int,
+    rowDirection: LayoutDirection,
+    leadingAction: Triple<ReaderAction, ImageVector, String>,
+    trailingAction: Triple<ReaderAction, ImageVector, String>,
+    sliderInteraction: MutableInteractionSource,
+    onAction: (ReaderAction) -> Unit,
+    onScrubChange: (Boolean) -> Unit,
+) {
+    val haptics = rememberMoriHaptics()
+    var scrub by remember(pageCount) { mutableStateOf<Int?>(null) }
+    val isScrubbing = scrub != null
+    LaunchedEffect(isScrubbing) { onScrubChange(isScrubbing) }
+
+    // Floating live tooltip bubble while scrubbing
+    AnimatedVisibility(
+        visible = isScrubbing,
+        enter = fadeIn(MoriMotion.defaultEffectsSpec()) + scaleIn(
+            MoriMotion.defaultSpatialSpec(),
+            initialScale = 0.85f,
+        ),
+        exit = fadeOut(MoriMotion.defaultEffectsSpec()) + scaleOut(
+            MoriMotion.defaultSpatialSpec(),
+            targetScale = 0.85f,
+        ),
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shadowElevation = 6.dp,
+            tonalElevation = 6.dp,
+        ) {
+            Text(
+                text = stringResource(R.string.reader_counter, (scrub ?: pageIndex) + 1, pageCount),
+                style = MoriEmphasized.labelLarge,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+    }
+
+    // Mihon-inspired Floating Scrubber Island (when more than 1 page)
+    if (pageCount > 1) {
+        CompositionLocalProvider(LocalLayoutDirection provides rowDirection) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                MoriFilledTonalIconButton(
+                    onClick = { onAction(leadingAction.first) },
+                    enabled = isNavigationEnabled(leadingAction.first, pageIndex, pageCount),
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    ),
+                    modifier = Modifier
+                        .size(CHROME_CONTROL_SIZE)
+                        .testTag(ReaderTestTags.Prev)
+                        .semantics {
+                            onClick(label = leadingAction.third, action = null)
+                        },
+                ) {
+                    Icon(
+                        imageVector = leadingAction.second,
+                        contentDescription = leadingAction.third,
+                    )
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                    tonalElevation = 4.dp,
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                    ),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 2.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.CenterEnd) {
+                            Text(
+                                text = ((scrub ?: pageIndex) + 1).toString(),
+                                style = MoriEmphasized.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = pageCount.toString(),
+                                style = MoriEmphasized.titleMedium,
+                                color = Color.Transparent,
+                                modifier = Modifier.semantics { hideFromAccessibility() },
+                            )
+                        }
+                        val scrubDescription = stringResource(
+                            R.string.reader_pager_description,
+                            (scrub ?: pageIndex) + 1,
+                            pageCount,
+                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Slider(
+                                value = (scrub ?: pageIndex).toFloat(),
+                                onValueChange = {
+                                    val nextScrub = it.roundToInt()
+                                    if (nextScrub != scrub) {
+                                        haptics(MoriHaptic.FrequentTick)
+                                    }
+                                    scrub = nextScrub
+                                },
+                                onValueChangeFinished = {
+                                    haptics(MoriHaptic.Select)
+                                    scrub?.let { onAction(ReaderAction.SeekPage(it)) }
+                                    scrub = null
+                                },
+                                valueRange = 0f..(pageCount - 1).coerceAtLeast(1).toFloat(),
+                                steps = 0,
+                                interactionSource = sliderInteraction,
+                                thumb = { sliderState ->
+                                    MoriSquigglySliderThumb(
+                                        sliderState = sliderState,
+                                        interactionSource = sliderInteraction,
+                                    )
+                                },
+                                track = { sliderState ->
+                                    MoriSquigglyTrack(sliderState = sliderState)
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag(ReaderTestTags.Slider)
+                                    .semantics {
+                                        contentDescription = scrubDescription
+                                    },
+                            )
+                        }
+                        Text(
+                            text = pageCount.toString(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                MoriFilledTonalIconButton(
+                    onClick = { onAction(trailingAction.first) },
+                    enabled = isNavigationEnabled(trailingAction.first, pageIndex, pageCount),
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.4f),
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                    ),
+                    modifier = Modifier
+                        .size(CHROME_CONTROL_SIZE)
+                        .testTag(ReaderTestTags.Next)
+                        .semantics {
+                            onClick(label = trailingAction.third, action = null)
+                        },
+                ) {
+                    Icon(
+                        imageVector = trailingAction.second,
+                        contentDescription = trailingAction.third,
                     )
                 }
             }

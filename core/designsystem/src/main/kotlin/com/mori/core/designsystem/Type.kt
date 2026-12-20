@@ -85,3 +85,14 @@ val ScreenTitleSize = 28.sp
 
 /** Screen-title line height, matched to [ScreenTitleSize] for tight display leading. */
 val ScreenTitleLineHeight = 28.sp
+
+/**
+ * Top bar title style conforming to L1 typography hierarchy:
+ * 28sp / 28sp with font weight 900 (Black).
+ */
+val TopBarTitleStyle = TextStyle(
+    fontFamily = HeadingFlex,
+    fontWeight = FontWeight.Black,
+    fontSize = ScreenTitleSize,
+    lineHeight = ScreenTitleLineHeight,
+)

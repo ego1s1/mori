@@ -1,5 +1,6 @@
 package com.mori.feature.library.impl
 
+import androidx.compose.runtime.Immutable
 import com.mori.core.model.Comic
 import com.mori.core.model.LibraryDisplayMode
 import com.mori.core.model.LibraryFilter
@@ -7,9 +8,11 @@ import com.mori.core.model.LibraryQuery
 import com.mori.core.model.LibrarySortOrder
 import com.mori.core.model.UserCollection
 
+@Immutable
 sealed interface LibraryUiState {
     data object Loading : LibraryUiState
 
+    @Immutable
     data class Success(
         val comics: List<Comic>,
         val query: LibraryQuery,
@@ -35,6 +38,7 @@ sealed interface LibraryUiState {
  * One collapsible library section: a shelf and its visible books in grid
  * order. [collection] null marks the trailing unsorted section.
  */
+@Immutable
 data class ShelfSection(
     val collection: UserCollection?,
     val comics: List<Comic>,
@@ -67,6 +71,7 @@ sealed interface LibraryAction {
     data object Refresh : LibraryAction
 
     /** Link a folder straight from the empty shelf (post-onboarding rescue). */
+    @Immutable
     data class FolderSelected(val uri: android.net.Uri) : LibraryAction
 
     /** Filter the grid to one shelf; null clears back to everything. */

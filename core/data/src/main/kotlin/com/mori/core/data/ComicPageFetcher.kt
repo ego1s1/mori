@@ -1,5 +1,6 @@
 package com.mori.core.data
 
+import android.graphics.Bitmap
 import android.graphics.Rect
 import coil3.ImageLoader
 import coil3.asImage
@@ -10,6 +11,7 @@ import coil3.fetch.ImageFetchResult
 import coil3.request.Options
 import com.mori.comic.decode.PageDecoder
 import com.mori.comic.model.DecodeOptions
+import com.mori.comic.model.MediaType
 import com.mori.core.model.PageHalf
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -66,8 +68,18 @@ class ComicPageFetcher internal constructor(
             )
         val bytes = backend.readPageBytes(file, page)
         // Crop rides the decode (and the key above), so toggling it can never
-        // serve a stale cached bitmap.
-        val options = DecodeOptions(maxDimension = data.maxDimension, cropMargins = data.cropMargins)
+        // serve a stale cached bitmap. Opaque JPEGs decode directly to RGB_565
+        // to halve bitmap memory.
+        val preferredConfig = if (page.mediaType == MediaType.JPEG) {
+            Bitmap.Config.RGB_565
+        } else {
+            Bitmap.Config.ARGB_8888
+        }
+        val options = DecodeOptions(
+            maxDimension = data.maxDimension,
+            cropMargins = data.cropMargins,
+            preferredConfig = preferredConfig,
+        )
         val decoded = if (data.half == PageHalf.FULL) {
             decoder.decode(bytes, page.mediaType, options)
         } else {
@@ -81,7 +93,7 @@ class ComicPageFetcher internal constructor(
                 PageHalf.RIGHT -> Rect(mid, 0, dimensions.width, dimensions.height)
                 PageHalf.FULL -> error("unreachable")
             }
-            decoder.decodeRegion(bytes, page.mediaType, region, options)
+            decoder.decodeRegion(bytes, page.mediaType, region, options, dimensions)
         }
         return ImageFetchResult(
             image = decoded.bitmap.asImage(),

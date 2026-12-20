@@ -128,6 +128,7 @@ private fun PhoneMockup(
             dynamicColor = dynamicColor,
             colorScheme = choice,
             amoled = amoled,
+            expressiveMotion = false,
         ) {
             Surface(
                 shape = MaterialTheme.shapes.large,

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -41,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mori.core.common.formatPercent
 import androidx.compose.animation.AnimatedVisibility
 import com.mori.core.designsystem.MoriBlendChoiceGroup
@@ -475,7 +473,7 @@ private fun NavModeCard(
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.large,
         color = containerColor,
         border = BorderStroke(width = if (selected) 2.dp else 1.dp, color = borderColor),
         tonalElevation = if (selected) 2.dp else 0.dp,
@@ -523,7 +521,7 @@ private fun NavZoneBoxDiagram(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
         modifier = modifier.size(width = 54.dp, height = 48.dp),
@@ -700,13 +698,12 @@ private fun NavZoneBoxDiagram(
                             .fillMaxSize()
                             .background(
                                 MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                                RoundedCornerShape(3.dp),
+                                MaterialTheme.shapes.extraSmall,
                             ),
                     ) {
                         Text(
                             text = "OFF",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 8.sp,
                                 fontWeight = FontWeight.Bold,
                             ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -747,15 +744,13 @@ private fun ZoneBox(
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .background(bg, shape = RoundedCornerShape(3.dp)),
+            .background(bg, shape = MaterialTheme.shapes.extraSmall),
     ) {
         if (displayLabel.isNotEmpty()) {
             Text(
                 text = displayLabel,
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
-                    lineHeight = 9.sp,
                 ),
                 color = contentColor,
             )

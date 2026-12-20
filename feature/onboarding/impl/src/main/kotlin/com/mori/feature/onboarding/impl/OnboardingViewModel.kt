@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.mori.core.datastore.MoriPreferencesDataSource
 import com.mori.core.model.ThemePreferences
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -28,6 +31,8 @@ internal class OnboardingViewModel @Inject constructor(
 
     private val step = MutableStateFlow(Step.WELCOME)
     private val folderHintVisible = MutableStateFlow(false)
+    private val _finished = Channel<Unit>(Channel.BUFFERED)
+    val finished: Flow<Unit> = _finished.receiveAsFlow()
 
     val uiState: StateFlow<OnboardingUiState> = combine(
         step,
@@ -88,6 +93,7 @@ internal class OnboardingViewModel @Inject constructor(
     private fun finish() {
         viewModelScope.launch {
             preferences.setOnboardingCompleted(true)
+            _finished.send(Unit)
         }
     }
 }

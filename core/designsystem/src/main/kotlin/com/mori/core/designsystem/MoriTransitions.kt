@@ -3,8 +3,11 @@ package com.mori.core.designsystem
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 
 /**
  * Shared navigation transitions: every destination enters/exits on the same
@@ -85,3 +88,30 @@ fun AnimatedContentTransitionScope<*>.wizardExit(expressive: Boolean = true): Ex
             MoriMotion.calmFade()
         },
     )
+
+/** Reader opens with a GPU-only fade + subtle scale (no AndroidView remeasure). */
+fun readerEnter(expressive: Boolean = true): EnterTransition =
+    if (!expressive) {
+        fadeIn(animationSpec = MoriMotion.calmFade())
+    } else {
+        fadeIn(MoriMotion.readerEnterSpec()) +
+            scaleIn(
+                initialScale = 0.94f,
+                animationSpec = MoriMotion.fastSpatialSpec(),
+            )
+    }
+
+/** Reader closes with a GPU-only fade + subtle scale-out. */
+fun readerExit(expressive: Boolean = true): ExitTransition =
+    if (!expressive) {
+        fadeOut(animationSpec = MoriMotion.calmFade())
+    } else {
+        fadeOut(MoriMotion.readerExitSpec()) +
+            scaleOut(
+                targetScale = 0.96f,
+                animationSpec = tween(
+                    durationMillis = MoriMotion.ReaderFadeOutMs,
+                    easing = MoriMotion.EmphasizedAccelerate,
+                ),
+            )
+    }

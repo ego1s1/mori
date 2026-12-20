@@ -24,16 +24,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * One expressive setting row: leading icon container, title + subtitle, and a
- * trailing control slot. Same token family as the settings hub rows (72dp
- * target, `surfaceContainerLow`, `extraLarge` shape) so hub and detail speak
- * one row language, segmented-list-item style.
+ * One expressive setting row: optional leading icon container, title + optional
+ * subtitle, and a trailing control slot. Same token family as the settings hub
+ * rows (72dp target, `surfaceContainerLow`, `extraLarge` shape) so hub and
+ * detail speak one row language, segmented-list-item style.
  */
 @Composable
 fun MoriSettingRow(
     title: String,
-    subtitle: String,
-    icon: ImageVector,
+    subtitle: String? = null,
+    icon: ImageVector? = null,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     titleStyle: TextStyle = MoriEmphasized.bodyLarge,
@@ -52,34 +52,38 @@ fun MoriSettingRow(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.secondaryContainer),
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                )
+            if (icon != null) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.secondaryContainer),
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                    )
+                }
             }
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = if (icon != null) 16.dp else 0.dp),
             ) {
                 Text(
                     text = title,
                     style = titleStyle,
                     color = titleColor,
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             trailing()
         }

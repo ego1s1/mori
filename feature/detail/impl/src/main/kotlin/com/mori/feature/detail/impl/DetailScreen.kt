@@ -1,6 +1,5 @@
 package com.mori.feature.detail.impl
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,27 +13,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,38 +37,32 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.ExperimentalSharedTransitionApi
-import com.mori.core.designsystem.MoriCoverArt
+import com.mori.core.designsystem.MoriAlertDialog
+import com.mori.core.designsystem.MoriCollapsingTopBar
 import com.mori.core.designsystem.MoriComicErrorCard
+import com.mori.core.designsystem.MoriConfirmDialog
+import com.mori.core.designsystem.MoriCoverArt
 import com.mori.core.designsystem.MoriEmphasized
 import com.mori.core.designsystem.MoriEmptyState
-import com.mori.core.designsystem.MoriEnterKind
+import com.mori.core.designsystem.MoriFilledTonalIconButton
 import com.mori.core.designsystem.MoriHaptic
-import com.mori.core.designsystem.LocalAppFonts
+import com.mori.core.designsystem.MoriIconButton
 import com.mori.core.designsystem.MoriIcons
 import com.mori.core.designsystem.MoriLoading
-import com.mori.core.designsystem.MoriMotion
-import com.mori.core.designsystem.MoriSettingSwitch
-import com.mori.core.designsystem.ScreenTitleLineHeight
-import com.mori.core.designsystem.ScreenTitleSize
-import com.mori.core.designsystem.enter
-import com.mori.core.designsystem.exit
-import com.mori.core.designsystem.MoriProgressBar
-import com.mori.core.designsystem.rememberMoriHaptics
-import com.mori.core.designsystem.MoriAlertDialog
-import com.mori.core.designsystem.MoriConfirmDialog
-import com.mori.core.designsystem.MoriFilledTonalIconButton
 import com.mori.core.designsystem.MoriPrimaryButton
+import com.mori.core.designsystem.MoriProgressBar
+import com.mori.core.designsystem.MoriSettingSwitch
 import com.mori.core.designsystem.MoriTextButton
-import com.mori.core.designsystem.MoriTonalButton
 import com.mori.core.designsystem.MoriTheme
-import com.mori.core.designsystem.sharedCoverModifier
+import com.mori.core.designsystem.MoriTonalButton
 import com.mori.core.designsystem.ThemePreviews
+import com.mori.core.designsystem.rememberMoriHaptics
+import com.mori.core.designsystem.sharedCoverModifier
 import com.mori.core.model.Comic
 import com.mori.core.model.ComicError
 import com.mori.core.model.ComicFormat
@@ -123,7 +107,7 @@ internal fun DetailRoute(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DetailScreen(
     uiState: DetailUiState,
@@ -134,58 +118,27 @@ internal fun DetailScreen(
     snackbarHost: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val titleFont = LocalAppFonts.current.topBarTitle
     Scaffold(
         topBar = {
             val readyComic = (uiState as? DetailUiState.Ready)?.comic
-            if (readyComic != null) {
-                LargeFlexibleTopAppBar(
-                    scrollBehavior = scrollBehavior,
-                    title = {
-                        Text(
-                            text = readyComic.title,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = titleFont,
-                                fontSize = ScreenTitleSize,
-                                lineHeight = ScreenTitleLineHeight,
-                            ),
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    navigationIcon = {
-                        MoriFilledTonalIconButton(onClick = onBackClick) {
-                            Icon(imageVector = MoriIcons.Back, contentDescription = stringResource(R.string.detail_back))
-                        }
-                    },
-                    actions = {
+            MoriCollapsingTopBar(
+                title = readyComic?.title ?: stringResource(R.string.detail_title),
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    MoriFilledTonalIconButton(onClick = onBackClick) {
+                        Icon(imageVector = MoriIcons.Back, contentDescription = stringResource(R.string.detail_back))
+                    }
+                },
+                actions = {
+                    if (readyComic != null) {
                         DetailTopActions(
                             bookmarked = readyComic.bookmarked,
                             onAction = onAction,
                             modifier = Modifier,
                         )
-                    },
-                )
-            } else {
-                LargeFlexibleTopAppBar(
-                    scrollBehavior = scrollBehavior,
-                    title = {
-                        Text(
-                            text = stringResource(R.string.detail_title),
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = titleFont,
-                                fontSize = ScreenTitleSize,
-                                lineHeight = ScreenTitleLineHeight,
-                            ),
-                        )
-                    },
-                    navigationIcon = {
-                        MoriFilledTonalIconButton(onClick = onBackClick) {
-                            Icon(imageVector = MoriIcons.Back, contentDescription = stringResource(R.string.detail_back))
-                        }
-                    },
-                )
-            }
+                    }
+                },
+            )
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHost) },
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -247,11 +200,9 @@ private fun DetailTopActions(
 ) {
     Row(modifier = modifier) {
         val haptics = rememberMoriHaptics()
-        IconButton(
-            onClick = {
-                haptics(if (bookmarked) MoriHaptic.ToggleOff else MoriHaptic.ToggleOn)
-                onAction(DetailAction.ToggleBookmark)
-            },
+        MoriIconButton(
+            onClick = { onAction(DetailAction.ToggleBookmark) },
+            haptic = if (bookmarked) MoriHaptic.ToggleOff else MoriHaptic.ToggleOn,
             modifier = Modifier.testTag(DetailTestTags.BookmarkButton),
         ) {
             Icon(
@@ -269,7 +220,7 @@ private fun DetailTopActions(
         // essential actions in the app bar.
         var menuOpen by remember { mutableStateOf(false) }
         Box {
-            IconButton(
+            MoriIconButton(
                 onClick = { menuOpen = true },
                 modifier = Modifier.testTag(DetailTestTags.OverflowButton),
             ) {

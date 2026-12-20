@@ -120,6 +120,7 @@ public final class com/mori/comic/decode/PageDecoder {
 	public fun <init> ()V
 	public final fun decode ([BLcom/mori/comic/model/MediaType;Lcom/mori/comic/model/DecodeOptions;)Lcom/mori/comic/model/DecodedPage;
 	public final fun decodeRegion ([BLcom/mori/comic/model/MediaType;Landroid/graphics/Rect;Lcom/mori/comic/model/DecodeOptions;)Lcom/mori/comic/model/DecodedPage;
+	public final fun decodeRegion ([BLcom/mori/comic/model/MediaType;Landroid/graphics/Rect;Lcom/mori/comic/model/DecodeOptions;Lcom/mori/comic/model/PageDimensions;)Lcom/mori/comic/model/DecodedPage;
 	public final fun readDimensions ([BLcom/mori/comic/model/MediaType;)Lcom/mori/comic/model/PageDimensions;
 }
 

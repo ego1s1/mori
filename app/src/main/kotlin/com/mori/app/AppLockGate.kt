@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import com.mori.core.designsystem.MoriEmphasized
+import com.mori.core.designsystem.MoriPrimaryButton
+import com.mori.core.designsystem.MoriTextButton
 
 /**
  * Biometric/device-credential gate: when [appLockEnabled], the app content
@@ -154,7 +154,7 @@ private fun AppLockScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
             Spacer(modifier = Modifier.height(24.dp))
-            Button(onClick = ::authenticate) {
+            MoriPrimaryButton(onClick = ::authenticate) {
                 Text(stringResource(R.string.applock_unlock))
             }
             if (failureMessage != null) {
@@ -165,7 +165,7 @@ private fun AppLockScreen(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(top = 16.dp),
                 )
-                TextButton(onClick = onDisableLock) {
+                MoriTextButton(onClick = onDisableLock) {
                     Text(stringResource(R.string.applock_turn_off))
                 }
             }

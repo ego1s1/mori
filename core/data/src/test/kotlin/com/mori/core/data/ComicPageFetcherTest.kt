@@ -95,13 +95,8 @@ class ComicPageFetcherTest {
             linkedCache = LinkedArchiveCache(context),
         )
 
-        var failed = false
-        try {
-            fetcher.fetch()
-        } catch (e: java.io.FileNotFoundException) {
-            failed = true
-        }
-        assertTrue(failed)
+        val result = runCatching { fetcher.fetch() }
+        assertTrue(result.exceptionOrNull() is java.io.FileNotFoundException)
     }
 
     @Test
@@ -115,13 +110,8 @@ class ComicPageFetcherTest {
             linkedCache = LinkedArchiveCache(context),
         )
 
-        var failed = false
-        try {
-            fetcher.fetch()
-        } catch (e: java.io.IOException) {
-            failed = true
-        }
-        assertTrue(failed)
+        val result = runCatching { fetcher.fetch() }
+        assertTrue(result.exceptionOrNull() is java.io.IOException)
     }
 
     @Test

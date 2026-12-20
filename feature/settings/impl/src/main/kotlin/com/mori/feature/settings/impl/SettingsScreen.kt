@@ -37,13 +37,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -51,7 +47,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -95,6 +90,7 @@ import com.mori.core.designsystem.MoriCollapsingTopBar
 import com.mori.core.designsystem.MoriEnterKind
 import com.mori.core.designsystem.MoriEmphasized
 import com.mori.core.designsystem.MoriHaptic
+import com.mori.core.designsystem.MoriIconButton
 import com.mori.core.designsystem.MoriIcons
 import com.mori.core.designsystem.MoriLoading
 import com.mori.core.designsystem.MoriMotion
@@ -359,7 +355,7 @@ private fun SettingsScaffold(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     if (navigationBack != null) {
-                        IconButton(onClick = navigationBack) {
+                        MoriIconButton(onClick = navigationBack) {
                             Icon(
                                 imageVector = MoriIcons.Back,
                                 contentDescription = stringResource(R.string.settings_navigate_back),
@@ -879,9 +875,8 @@ private fun StorageSection(
                             icon = MoriIcons.Folder,
                             modifier = Modifier.testTag(SettingsTestTags.folderRow(folder.uri)),
                             trailing = {
-                                IconButton(
+                                MoriIconButton(
                                     onClick = {
-                                        haptics(MoriHaptic.Select)
                                         onAction(SettingsAction.AskRemoveSource(folder.uri))
                                     },
                                 ) {
@@ -1033,7 +1028,7 @@ private fun UnreachableFolderRow(
                 )
             }
             Spacer(modifier = Modifier.width(4.dp))
-            IconButton(onClick = onRemove) {
+            MoriIconButton(onClick = onRemove) {
                 Icon(
                     imageVector = MoriIcons.Delete,
                     contentDescription = stringResource(R.string.settings_folder_remove_button_desc),
@@ -1528,20 +1523,13 @@ private fun GroupRow(
         icon = MoriIcons.Shelves,
         modifier = modifier.testTag(SettingsTestTags.groupRow(group.id)),
         trailing = {
-            val haptics = rememberMoriHaptics()
-            IconButton(onClick = {
-                haptics(MoriHaptic.Select)
-                onRename()
-            }) {
+            MoriIconButton(onClick = onRename) {
                 Icon(
                     imageVector = MoriIcons.Edit,
                     contentDescription = stringResource(R.string.settings_group_rename_title),
                 )
             }
-            IconButton(onClick = {
-                haptics(MoriHaptic.Select)
-                onDelete()
-            }) {
+            MoriIconButton(onClick = onDelete) {
                 Icon(
                     imageVector = MoriIcons.Delete,
                     contentDescription = stringResource(R.string.settings_group_delete_title),

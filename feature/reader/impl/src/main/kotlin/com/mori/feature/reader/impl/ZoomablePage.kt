@@ -22,7 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.mori.core.designsystem.MoriLoadingIndicator
-import androidx.compose.material3.TextButton
+import com.mori.core.designsystem.MoriTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.animateFloatAsState
@@ -111,7 +111,7 @@ internal fun ZoomablePage(
     // and stays until scale drops back under 1.7x, so pinches hovering at
     // the threshold never thrash the decode.
     var deepZoomLatched by remember(comicId, pageIndex, cropMargins, half) { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(comicId, pageIndex, pageFit, direction, half) {
         snapshotFlow { scale }.distinctUntilChanged().collect {
             if (it >= DEEP_ZOOM_SCALE) {
                 deepZoomLatched = true
@@ -430,10 +430,13 @@ private fun PageArt(
                         } else Modifier
                     ),
             ) {
+                val imageColorFilter = remember(displayFilter) {
+                    colorMatrixFor(displayFilter)?.let { ColorFilter.colorMatrix(it) }
+                }
                 Image(
                     painter = painter,
                     contentDescription = stringResource(R.string.reader_page_art, pageNumber),
-                    colorFilter = colorMatrixFor(displayFilter)?.let { ColorFilter.colorMatrix(it) },
+                    colorFilter = imageColorFilter,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer {
@@ -477,10 +480,9 @@ private fun PageArt(
                         modifier = Modifier.padding(top = 12.dp),
                     )
                     val retryLabel = stringResource(R.string.reader_page_retry)
-                    TextButton(
+                    MoriTextButton(
                         onClick = { attempt++ },
                         modifier = Modifier
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .semantics {
                                 contentDescription = retryLabel
                             },

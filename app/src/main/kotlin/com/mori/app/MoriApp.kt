@@ -8,10 +8,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.view.WindowCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,7 +49,7 @@ import com.mori.feature.reader.impl.readerScreen
  * Library taps open the reader directly at the saved page; long-press opens details.
  * Theme follows persisted preferences (system/light/dark + dynamic color + AMOLED).
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun MoriApp(
     modifier: Modifier = Modifier,
@@ -68,16 +72,24 @@ fun MoriApp(
         colorScheme = theme?.colorScheme ?: ColorSchemeChoice.MORI,
         amoled = theme?.amoled ?: false,
         hapticsEnabled = theme?.hapticsEnabled ?: true,
+        expressiveMotion = expressiveMotion,
     ) {
         // System-bar glyphs follow the Compose theme, not the system night
         // mode: forcing dark while the system is light left dark glyphs on a
         // near-black backdrop (invisible status icons).
         SystemBarGlyphs(darkTheme = darkTheme)
-        CompositionLocalProvider(
-            LocalExpressiveMotionEnabled provides expressiveMotion,
+        Surface(
+            modifier = modifier
+                .fillMaxSize()
+                .semantics { testTagsAsResourceId = true },
         ) {
-            Surface(modifier = modifier.fillMaxSize()) {
             val completed by viewModel.onboardingCompleted.collectAsStateWithLifecycle()
+            val activity = LocalContext.current as? Activity
+            LaunchedEffect(completed) {
+                if (completed != null) {
+                    activity?.reportFullyDrawn()
+                }
+            }
 
             if (completed == null) {
                 MoriLoading()
@@ -157,7 +169,6 @@ fun MoriApp(
             } // AppLockGate
         }
     }
-}
 }
 
 /**

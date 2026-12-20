@@ -1,6 +1,7 @@
 package com.mori.feature.settings.impl
 
 import android.net.Uri
+import androidx.compose.runtime.Immutable
 import com.mori.core.model.PageFit
 import com.mori.core.model.ReaderNavMode
 import com.mori.core.model.ReaderPreferences
@@ -23,6 +24,7 @@ data class SourceFolder(
 sealed interface SettingsUiState {
     data object Loading : SettingsUiState
 
+    @Immutable
     data class Ready(
         val theme: ThemePreferences,
         val reader: ReaderPreferences,
@@ -94,6 +96,7 @@ sealed interface SettingsAction {
 
     data object ClearThumbnailCache : SettingsAction
 
+    @Immutable
     data class AddSourceTree(val uri: Uri) : SettingsAction
 
     data class AskRemoveSource(val uri: String) : SettingsAction
@@ -102,6 +105,7 @@ sealed interface SettingsAction {
 
     data object DismissRemoveSource : SettingsAction
 
+    @Immutable
     data class RelinkSource(val oldUri: String, val newUri: Uri) : SettingsAction
 
     data object OpenCreateGroup : SettingsAction

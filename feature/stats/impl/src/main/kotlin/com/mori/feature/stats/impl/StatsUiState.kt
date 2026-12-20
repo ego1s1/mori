@@ -1,5 +1,6 @@
 package com.mori.feature.stats.impl
 
+import androidx.compose.runtime.Immutable
 import com.mori.core.model.Comic
 import com.mori.core.model.DailyReadingStat
 import com.mori.core.model.ReadingStats
@@ -18,6 +19,7 @@ data class StreakInfo(
 )
 
 /** One book's reading totals, for the top-books list. */
+@Immutable
 data class TopBook(
     val comic: Comic,
     val durationMs: Long,
@@ -27,6 +29,7 @@ data class TopBook(
 sealed interface StatsUiState {
     data object Loading : StatsUiState
 
+    @Immutable
     data class Success(
         val totals: ReadingStats,
         /** Buckets for the selected [range], oldest first for the chart axis. */

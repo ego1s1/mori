@@ -1,5 +1,6 @@
 package com.mori.feature.reader.impl
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +33,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import java.io.IOException
 import javax.inject.Inject
 
 /**
@@ -124,6 +127,22 @@ internal class ReaderViewModel @Inject constructor(
     // either order cannot leak a private page into history.
     private var pendingIncognito: Boolean = false
 
+    private data class ViewerLayoutKey(
+        val archivePageCount: Int,
+        val wide: Set<Int>,
+        val direction: ReadingDirection,
+        val dualPageInvert: Boolean,
+    )
+
+    private data class ViewerLayout(
+        val key: ViewerLayoutKey,
+        val viewerPages: List<ReaderViewerPage>,
+        val expandedForArchive: List<Int>,
+    )
+
+    @Volatile
+    private var cachedViewerLayout: ViewerLayout? = null
+
     /** Session tracking: opened once, closed once in [onCleared]. */
     private val sessionStartedAt = System.currentTimeMillis()
     private var sessionPagesTurned = 0
@@ -149,10 +168,15 @@ internal class ReaderViewModel @Inject constructor(
                     withTimeout(FLUSH_TIMEOUT_MS) {
                         repository.saveProgress(args.comicId, index)
                     }
-                } catch (e: Exception) {
+                } catch (e: TimeoutCancellationException) {
                     // The debounced save already landed the last settled page
                     // in the common path; a failed flush only loses an
                     // in-flight settle, never corrupts.
+                    Log.w(TAG, "Progress flush timed out", e)
+                } catch (e: IOException) {
+                    Log.w(TAG, "Progress flush failed", e)
+                } catch (e: IllegalStateException) {
+                    Log.w(TAG, "Progress flush failed", e)
                 } finally {
                     flushScope.cancel()
                 }
@@ -222,9 +246,12 @@ internal class ReaderViewModel @Inject constructor(
                                     archiveToExpandedPositions(pages, ready.archivePageCount)[archive],
                                 )
                             }
-                        } catch (e: Exception) {
+                        } catch (e: IOException) {
                             // Never cache failures: the next toggle retries.
                             // The collector itself must survive any impl.
+                            Log.w(TAG, "Wide page scan failed", e)
+                        } catch (e: IllegalStateException) {
+                            Log.w(TAG, "Wide page scan failed", e)
                         } finally {
                             wideInFlight.update { it - id }
                         }
@@ -259,8 +286,14 @@ internal class ReaderViewModel @Inject constructor(
         // become two halves when the split is on, identity otherwise. The
         // scan arrives asynchronously; until then whole pages render.
         val wide = if (prefs.dualPageSplit) wideByComic[comic.id].orEmpty() else emptySet()
-        val viewerPages = buildViewerPages(archivePageCount, wide, prefs.direction, prefs.dualPageInvert)
-        val expandedForArchive = archiveToExpandedPositions(viewerPages, archivePageCount)
+        val layoutKey = ViewerLayoutKey(archivePageCount, wide, prefs.direction, prefs.dualPageInvert)
+        val layout = cachedViewerLayout?.takeIf { it.key == layoutKey } ?: run {
+            val pages = buildViewerPages(archivePageCount, wide, prefs.direction, prefs.dualPageInvert)
+            val expanded = archiveToExpandedPositions(pages, archivePageCount)
+            ViewerLayout(layoutKey, pages, expanded).also { cachedViewerLayout = it }
+        }
+        val viewerPages = layout.viewerPages
+        val expandedForArchive = layout.expandedForArchive
         val pageCount = viewerPages.size.coerceAtLeast(1)
         // Fresh opens seed from the route's archive index (the library speaks
         // archive pages); restored navigation is already expanded. Either way
@@ -533,8 +566,13 @@ internal class ReaderViewModel @Inject constructor(
                 withTimeout(FLUSH_TIMEOUT_MS) {
                     repository.recordSession(id, started, System.currentTimeMillis(), turns)
                 }
-            } catch (e: Exception) {
+            } catch (e: TimeoutCancellationException) {
                 // Stats are best-effort: losing one visit never corrupts.
+                Log.w(TAG, "Session record timed out", e)
+            } catch (e: IOException) {
+                Log.w(TAG, "Session record failed", e)
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "Session record failed", e)
             }
         }
     }
@@ -589,6 +627,7 @@ internal class ReaderViewModel @Inject constructor(
     )
 
     companion object {
+        private const val TAG = "ReaderViewModel"
         private const val PROGRESS_SAVE_DEBOUNCE_MS = 500L
 
         /** Upper bound for the close-time progress flush (see onCleared). */

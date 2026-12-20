@@ -90,14 +90,17 @@ fun rememberMoriHaptics(): (MoriHaptic) -> Unit {
  */
 private fun MoriHaptic.playWith(presets: PresetsWrapper) {
     when (this) {
+        MoriHaptic.Tap,
         MoriHaptic.Select -> presets.systemSelection()
         MoriHaptic.ToggleOn -> presets.systemToggleOn()
         MoriHaptic.ToggleOff -> presets.systemToggleOff()
         MoriHaptic.Tick -> presets.systemSegmentTick()
         MoriHaptic.FrequentTick -> presets.systemSegmentFrequentTick()
         MoriHaptic.Confirm -> presets.systemNotificationSuccess()
+        MoriHaptic.Warning -> presets.systemNotificationWarning()
         MoriHaptic.PrimaryAction -> presets.systemImpactMedium()
         MoriHaptic.Reject -> presets.systemNotificationError()
         MoriHaptic.LongPress -> presets.systemLongPress()
+        MoriHaptic.TextSelect -> presets.systemTextHandleMove()
     }
 }

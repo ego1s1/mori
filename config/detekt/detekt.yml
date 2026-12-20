@@ -1,12 +1,93 @@
+# Mori detekt configuration (aligned with Iridium standards).
+#
+# Starts from detekt's defaults and relaxes only what conflicts with this
+# codebase: Compose UI functions are legitimately long/large, and the comic
+# archive engines deliberately catch broad exceptions so a malformed file can
+# never crash the app.
 build:
   maxIssues: 0
 
+config:
+  validation: true
+
+complexity:
+  LongMethod:
+    # Compose screens and the parser entry points are long by nature.
+    threshold: 120
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    functionThreshold: 10
+    constructorThreshold: 12
+    ignoreDefaultParameters: true
+  CyclomaticComplexMethod:
+    threshold: 30
+    ignoreAnnotated: ['Composable']
+  NestedBlockDepth:
+    threshold: 8
+  TooManyFunctions:
+    thresholdInFiles: 25
+    thresholdInClasses: 25
+    thresholdInInterfaces: 25
+    thresholdInObjects: 30
+  ComplexCondition:
+    threshold: 6
+
 style:
+  # Byte/character scanners legitimately break out of the loop from several
+  # guards (end of buffer, malformed structure, cap exceeded).
+  LoopWithTooManyJumpStatements:
+    active: true
+    excludes: ['**/comic-core/**']
   MagicNumber:
     active: false
   ForbiddenComment:
     active: false
-
-complexity:
-  TooManyFunctions:
+  MaxLineLength:
+    maxLineLength: 140
+    excludeCommentStatements: true
+    excludes: ['**/test/**', '**/androidTest/**']
+  ReturnCount:
+    max: 8
+  UnusedPrivateMember:
+    ignoreAnnotated: ['Composable', 'Preview']
+  UnusedParameter:
+    ignoreAnnotated: ['Composable']
+  UnnecessaryAbstractClass:
     active: false
+  DataClassContainsFunctions:
+    active: false
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    constantPattern: '[A-Z][_A-Za-z0-9]*'
+    privatePropertyPattern: '([A-Z][_A-Za-z0-9]*|[a-z][A-Za-z0-9]*)'
+  MatchingDeclarationName:
+    active: false
+
+exceptions:
+  TooGenericExceptionCaught:
+    active: true
+    excludes: ['**/comic-core/**']
+  SwallowedException:
+    active: true
+    excludes: ['**/comic-core/**']
+  InstanceOfCheckForException:
+    active: false
+  ThrowingExceptionsWithoutMessageOrCause:
+    active: false
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+  InjectDispatcher:
+    active: true
+
+performance:
+  SpreadOperator:
+    active: false
+
+empty-blocks:
+  EmptyFunctionBlock:
+    ignoreOverridden: true

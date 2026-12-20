@@ -16,13 +16,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,6 +43,7 @@ import com.mori.core.designsystem.MoriEmphasized
 import com.mori.core.designsystem.MoriCollapsingTopBar
 import com.mori.core.designsystem.MoriEmptyState
 import com.mori.core.designsystem.MoriErrorCard
+import com.mori.core.designsystem.MoriIconButton
 import com.mori.core.designsystem.MoriIcons
 import com.mori.core.designsystem.MoriLoading
 import com.mori.core.designsystem.MoriSheet
@@ -90,7 +91,7 @@ private fun LicensesRouteContent(
                 title = stringResource(R.string.licenses_title),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBackClick) {
+                    MoriIconButton(onClick = onBackClick) {
                         Icon(
                             imageVector = MoriIcons.Back,
                             contentDescription = stringResource(R.string.licenses_back),
@@ -213,12 +214,14 @@ private fun LicensesRouteContent(
 }
 
 /** Generated `aboutlibraries.json` model (unknown fields ignored). */
+@Immutable
 @Serializable
 internal data class LicensesData(
     val libraries: List<LibraryEntry> = emptyList(),
     val licenses: Map<String, LicenseEntry> = emptyMap(),
 )
 
+@Immutable
 @Serializable
 internal data class LibraryEntry(
     val uniqueId: String,

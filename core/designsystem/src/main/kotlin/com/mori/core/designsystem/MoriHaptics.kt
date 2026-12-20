@@ -21,6 +21,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
  */
 enum class MoriHaptic {
     /** Tab, chip, segmented option, FAB, or card selected. */
+    Tap,
+
+    /** Semantic alias for Tap. */
     Select,
 
     /** Switch or toggle moved to on. */
@@ -38,6 +41,9 @@ enum class MoriHaptic {
     /** An action completed: refresh done, shelf created, cache cleared. */
     Confirm,
 
+    /** Warning or destructive action trigger. */
+    Warning,
+
     /** Highest-priority CTA fired: resume FAB, menu Read. Heavier impact. */
     PrimaryAction,
 
@@ -46,6 +52,12 @@ enum class MoriHaptic {
 
     /** Long-press that opens an action (menus, reordering). */
     LongPress,
+
+    /**
+     * A word or phrase just became the active text selection. Crisp and
+     * slightly textured rather than a soft blip.
+     */
+    TextSelect,
 }
 
 /**
@@ -58,15 +70,18 @@ enum class MoriHaptic {
  * devices intentionally feel different weights for the same event.
  */
 fun MoriHaptic.type(): HapticFeedbackType = when (this) {
+    MoriHaptic.Tap,
     MoriHaptic.Select -> HapticFeedbackType.SegmentTick
     MoriHaptic.ToggleOn -> HapticFeedbackType.ToggleOn
     MoriHaptic.ToggleOff -> HapticFeedbackType.ToggleOff
     MoriHaptic.Tick -> HapticFeedbackType.SegmentTick
     MoriHaptic.FrequentTick -> HapticFeedbackType.SegmentFrequentTick
     MoriHaptic.Confirm -> HapticFeedbackType.Confirm
+    MoriHaptic.Warning -> HapticFeedbackType.Reject
     MoriHaptic.PrimaryAction -> HapticFeedbackType.Confirm
     MoriHaptic.Reject -> HapticFeedbackType.Reject
     MoriHaptic.LongPress -> HapticFeedbackType.LongPress
+    MoriHaptic.TextSelect -> HapticFeedbackType.TextHandleMove
 }
 
 /** Performs the semantic event on this haptic channel. */

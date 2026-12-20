@@ -19,6 +19,7 @@ private fun TextStyle.emphasized(weight: FontWeight = FontWeight.Bold) =
     copy(fontFamily = HeadingFlex, fontWeight = weight)
 
 object MoriEmphasized {
+    val displaySmall = base.displaySmall.emphasized()
     val headlineMedium = base.headlineMedium.emphasized()
     val headlineSmall = base.headlineSmall.emphasized()
     val titleLarge = base.titleLarge.emphasized()

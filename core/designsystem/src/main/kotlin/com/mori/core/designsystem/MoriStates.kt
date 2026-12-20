@@ -17,8 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
@@ -31,7 +34,11 @@ fun MoriLoading(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
         modifier = modifier.fillMaxSize(),
     ) {
-        MoriLoadingIndicator()
+        MoriLoadingIndicator(
+            modifier = Modifier
+                .size(48.dp)
+                .semantics { contentDescription = "Loading" },
+        )
     }
 }
 
@@ -44,9 +51,10 @@ fun MoriEmptyState(
     icon: ImageVector,
     title: String,
     body: String,
-    actionLabel: String?,
-    onAction: (() -> Unit)?,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    bottomPadding: Dp = 0.dp,
     actionTestTag: String? = null,
 ) {
     Column(
@@ -54,7 +62,8 @@ fun MoriEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
+            .padding(horizontal = 32.dp)
+            .padding(bottom = bottomPadding),
     ) {
         Box(
             contentAlignment = Alignment.Center,

@@ -39,6 +39,15 @@ internal class MoriComicBackendDataSource @Inject constructor(
 
     override suspend fun decodeCover(bytes: ByteArray, mediaType: MediaType, maxDimension: Int): Bitmap =
         withContext(Dispatchers.IO) {
-            decoder.decode(bytes, mediaType, DecodeOptions(maxDimension = maxDimension)).bitmap
+            val preferredConfig = if (mediaType == MediaType.JPEG) {
+                Bitmap.Config.RGB_565
+            } else {
+                Bitmap.Config.ARGB_8888
+            }
+            decoder.decode(
+                bytes,
+                mediaType,
+                DecodeOptions(maxDimension = maxDimension, preferredConfig = preferredConfig),
+            ).bitmap
         }
 }

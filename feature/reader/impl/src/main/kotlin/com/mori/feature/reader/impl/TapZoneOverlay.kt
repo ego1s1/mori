@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mori.core.model.ReaderNavMode
 import com.mori.core.model.ReadingDirection
 import com.mori.core.model.TapInvertMode
@@ -140,7 +139,7 @@ internal fun TapZoneLegend(
                         ) {
                             Text(
                                 text = text,
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                         }

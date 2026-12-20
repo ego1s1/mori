@@ -35,9 +35,8 @@ internal class CoverGenerator @Inject constructor(
             val decoded = runCatching {
                 backend.decodeCover(bytes, page.mediaType, COVER_MAX_DIMENSION)
             }.getOrNull() ?: return@withContext null
-            // Opaque JPEG covers don't need alpha: halve the transient bitmap
-            // to RGB_565 before JPEG compress. (Decode-time preferredConfig
-            // lives in MoriComicBackendDataSource.decodeCover — out of scope here.)
+            // Opaque JPEG covers decode directly as RGB_565 in MoriComicBackendDataSource;
+            // keep the fallback conversion for test doubles or non-RGB_565 decoders.
             val bitmap = if (page.mediaType == MediaType.JPEG && decoded.config != Bitmap.Config.RGB_565) {
                 val converted = runCatching { decoded.copy(Bitmap.Config.RGB_565, false) }.getOrNull()
                 if (converted != null) {
@@ -49,7 +48,7 @@ internal class CoverGenerator @Inject constructor(
             } else {
                 decoded
             }
-            try {
+            runCatching {
                 val coversDir = File(context.filesDir, COVERS_DIR).apply { mkdirs() }
                 val dest = File(coversDir, "$comicId.jpg")
                 // Atomic write: a concurrent reader never observes a partial
@@ -68,9 +67,10 @@ internal class CoverGenerator @Inject constructor(
                 } finally {
                     runCatching { bitmap.recycle() }
                 }
-            } catch (e: Exception) {
-                null
-            }
+            }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("CoverGenerator", "Failed to save cover for $comicId", e)
+            }.getOrNull()
         }
 
     companion object {

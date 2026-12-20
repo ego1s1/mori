@@ -3,9 +3,13 @@ package com.mori.core.designsystem
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 
 /**
  * Shared-element transition scopes for the cover launch (library card to
@@ -37,6 +41,31 @@ fun sharedCoverModifier(comicId: String): Modifier {
             rememberSharedContentState(comicCoverSharedKey(comicId)),
             animatedScope,
             boundsTransform = MoriMotion.coverMorphTransform(),
+        )
+    }
+}
+
+/**
+ * Registers the full-screen reader root as the destination of a shared book/comic
+ * container for [bookId], expanding into the reader and reversing on exit.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedBookContainer(bookId: String): Modifier {
+    if (!LocalExpressiveMotionEnabled.current) return this
+    val scope = LocalSharedTransitionScope.current ?: return this
+    val animatedScope = LocalNavAnimatedVisibilityScope.current ?: return this
+    return with(scope) {
+        sharedBounds(
+            rememberSharedContentState(key = comicCoverSharedKey(bookId)),
+            animatedScope,
+            enter = fadeIn(MoriMotion.screenEnterSpec()),
+            exit = fadeOut(MoriMotion.screenExitSpec()),
+            boundsTransform = MoriMotion.coverMorphTransform(),
+            resizeMode = SharedTransitionScope.ResizeMode.ScaleToBounds(
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+            ),
         )
     }
 }

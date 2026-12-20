@@ -32,17 +32,23 @@ internal class CbzArchive(
     override val source: ComicSource.File = ComicSource.File(file)
 
     private val zipFile: ZipFile = openZip(file)
-    private val imageEntries: List<ZipEntry> = loadImageEntries()
+    private val imageEntries: List<ZipEntry>
     private var closed = false
 
-    override val metadata: ComicMetadata = parseComicInfo()
-    override val pages: List<ComicPage> = buildPages()
+    override val metadata: ComicMetadata
+    override val pages: List<ComicPage>
 
     init {
+        val allEntries = zipEntries()
+        imageEntries = allEntries
+            .filter { !it.isDirectory && PageEntryNames.isPage(it.name) }
+            .sortedWith(compareBy(NaturalSort.comparator) { it.name })
         if (imageEntries.isEmpty()) {
             zipFile.close()
             throw EmptyArchiveException("No image entries found in '${source.file.name}'")
         }
+        metadata = parseComicInfo(allEntries)
+        pages = buildPages()
     }
 
     override suspend fun readPage(page: ComicPage): ByteArray = withContext(Dispatchers.IO) {
@@ -81,15 +87,8 @@ internal class CbzArchive(
         )
     }
 
-    private fun loadImageEntries(): List<ZipEntry> {
-        val entries = zipEntries()
-            .filter { !it.isDirectory }
-            .filter { PageEntryNames.isPage(it.name) }
-        return entries.sortedWith(compareBy(NaturalSort.comparator) { it.name })
-    }
-
-    private fun parseComicInfo(): ComicMetadata {
-        val entry = zipEntries()
+    private fun parseComicInfo(allEntries: List<ZipEntry>): ComicMetadata {
+        val entry = allEntries
             .firstOrNull { PageEntryNames.basename(it.name).equals("ComicInfo.xml", ignoreCase = true) }
             ?: return ComicMetadata()
         return runCatching { zipFile.getInputStream(entry).use(ComicInfoParser::parse) }

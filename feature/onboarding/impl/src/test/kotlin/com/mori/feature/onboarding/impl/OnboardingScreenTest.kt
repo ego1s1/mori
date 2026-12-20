@@ -1,5 +1,6 @@
 package com.mori.feature.onboarding.impl
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -7,10 +8,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import com.mori.core.designsystem.MoriTheme
 import com.mori.core.model.ColorSchemeChoice
 import com.mori.core.model.ThemeMode
 import com.mori.core.model.ThemePreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -30,6 +35,7 @@ class OnboardingScreenTest {
         onPickFolder: () -> Unit = {},
         actions: MutableList<OnboardingAction> = mutableListOf(),
         onFinish: () -> Unit = {},
+        finished: Flow<Unit> = emptyFlow(),
     ) {
         composeTestRule.setContent {
             MoriTheme {
@@ -38,6 +44,7 @@ class OnboardingScreenTest {
                     onPickFolder = onPickFolder,
                     onAction = actions::add,
                     onOnboardingComplete = onFinish,
+                    finished = finished,
                 )
             }
         }
@@ -46,19 +53,30 @@ class OnboardingScreenTest {
     @Test
     fun welcomeShowsGetStartedAndSkip() {
         val actions = mutableListOf<OnboardingAction>()
+        val finishedFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
         var finished = 0
         setScreen(
             OnboardingUiState.Welcome,
             actions = actions,
             onFinish = { finished += 1 },
+            finished = finishedFlow,
         )
 
         // Welcome staggers in; let the cascade finish.
         composeTestRule.mainClock.advanceTimeBy(1_000)
-        composeTestRule.onNodeWithTag(OnboardingTestTags.GetStarted).performClick()
+        // Bottom-sheet Surface buttons don't actuate raw touch clicks under
+        // Robolectric legacy graphics, so invoke their semantics OnClick action.
+        composeTestRule.onNodeWithTag(OnboardingTestTags.GetStarted)
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assert(actions.contains(OnboardingAction.GetStarted))
-        composeTestRule.onNodeWithText("Skip").performClick()
+        composeTestRule.onNodeWithText("Skip")
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assert(actions.contains(OnboardingAction.Skip))
+        assertEquals(0, finished)
+        finishedFlow.tryEmit(Unit)
+        composeTestRule.waitForIdle()
         assertEquals(1, finished)
     }
 
@@ -70,9 +88,7 @@ class OnboardingScreenTest {
         composeTestRule.mainClock.advanceTimeBy(1_000)
         composeTestRule.onNodeWithText("WELCOME").assertIsDisplayed()
         composeTestRule.onNodeWithText("beautifully", substring = true).assertIsDisplayed()
-        // The caption rides below the CTA and can sit under short-viewport
-        // folds, so scroll it into view like the folder CTA.
-        composeTestRule.onNodeWithText("Takes about a minute · No account needed").performScrollTo()
+        // The caption lives in the bottom-anchored action bar, always visible.
         composeTestRule.onNodeWithText("Takes about a minute · No account needed").assertIsDisplayed()
         // Only the intro body subtext stays removed.
         composeTestRule.onNodeWithText("Three quick steps", substring = true).assertDoesNotExist()
@@ -89,9 +105,14 @@ class OnboardingScreenTest {
         )
 
         composeTestRule.onNodeWithTag(OnboardingTestTags.FolderStep).assertIsDisplayed()
-        composeTestRule.onNodeWithTag(OnboardingTestTags.PickFolder).performScrollTo()
-        composeTestRule.onNodeWithTag(OnboardingTestTags.PickFolder).performClick()
+        composeTestRule.onNodeWithTag(OnboardingTestTags.PickFolder)
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(1, folderPicks)
+        composeTestRule.onNodeWithText("Back")
+            .assertIsDisplayed()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        assert(actions.contains(OnboardingAction.BackStep))
     }
 
     @Test

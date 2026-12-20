@@ -44,6 +44,13 @@ android {
                 "proguard-rules.pro",
             )
         }
+        create("benchmark") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".benchmark"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+        }
     }
 }
 
@@ -82,6 +89,16 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+}
+
+// The benchmark build type exists only as the macrobenchmark target package
+// (com.mori.reader.benchmark) with a profileable-only manifest; Robolectric
+// compose tests cannot resolve their activity under that suffix, and they
+// already run on debug/release. Skip the unit-test variant for it.
+androidComponents {
+    beforeVariants(selector().withBuildType("benchmark")) { variant ->
+        variant.enableUnitTest = false
+    }
 }
 
 /**

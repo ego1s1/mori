@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.core.content.FileProvider
 import com.mori.comic.ArchiveFormat
 import java.io.File
@@ -85,10 +86,15 @@ internal fun launchShare(context: Context, message: DetailMessage.ShareFile, cho
         context.startActivity(intent)
         true
     } catch (e: ActivityNotFoundException) {
+        Log.w(SHARE_LOG_TAG, "No activity available to share comic", e)
         false
     } catch (e: SecurityException) {
+        Log.w(SHARE_LOG_TAG, "Permission denied while sharing comic", e)
         false
     } catch (e: IllegalArgumentException) {
+        Log.w(SHARE_LOG_TAG, "Invalid share intent arguments", e)
         false
     }
 }
+
+private const val SHARE_LOG_TAG = "DetailShare"

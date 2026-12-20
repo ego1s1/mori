@@ -1,9 +1,11 @@
 package com.mori.feature.detail.impl
 
+import androidx.compose.runtime.Immutable
 import com.mori.core.model.Comic
 import com.mori.core.model.UserCollection
 
 /** Shelves dialog content: all shelves plus this book's membership. */
+@Immutable
 data class ShelvesSheet(
     val collections: List<UserCollection>,
     val memberIds: Set<Long>,
@@ -12,6 +14,7 @@ data class ShelvesSheet(
 sealed interface DetailUiState {
     data object Loading : DetailUiState
 
+    @Immutable
     data class Ready(
         val comic: Comic,
         val refreshing: Boolean,

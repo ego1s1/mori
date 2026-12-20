@@ -75,13 +75,21 @@ object MoriMotion {
         }
     }
 
-    const val EnterScreenMs = 400
-    const val ExitScreenMs = 200
+    const val EnterScreenMs = 220
+    const val ExitScreenMs = 140
+    const val ChromeAutoHideMs = 3000L
+    const val ReaderFadeOutMs = 110
 
     /** Spatial: buttons, cards, chrome, pager transforms. Light expressive bounce. */
     fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = spring(
         stiffness = Spring.StiffnessMedium,
-        dampingRatio = 0.6f,
+        dampingRatio = 0.72f,
+    )
+
+    /** Fast spatial: crisp micro-interactions, nav pills, and bounds changes. */
+    fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = spring(
+        stiffness = Spring.StiffnessHigh,
+        dampingRatio = 0.8f,
     )
 
     /** Effects: selection, enabled states, scrims. */
@@ -89,6 +97,21 @@ object MoriMotion {
         stiffness = Spring.StiffnessMedium,
         dampingRatio = Spring.DampingRatioNoBouncy,
     )
+
+    /** Chrome (app bars, toolbars) sliding in and out. */
+    fun <T> chromeSpec(): FiniteAnimationSpec<T> = defaultSpatialSpec()
+
+    /**
+     * Chrome show/hide: bounded emphasized tweens, not springs. Chrome must
+     * land exactly (never overshoot past the screen edge) and stay in sync
+     * with the system-bar show/hide animation running on its own clock.
+     */
+    fun <T> chromeEnterSpec(): FiniteAnimationSpec<T> =
+        tween(durationMillis = CHROME_ENTER_MS, easing = EmphasizedDecelerate)
+
+    /** Chrome hide: quicker than enter so the exit leads. */
+    fun <T> chromeExitSpec(): FiniteAnimationSpec<T> =
+        tween(durationMillis = CHROME_EXIT_MS, easing = EmphasizedAccelerate)
 
     /** Accordion expand: spring physics with gentle bounce for revealing sub-controls. */
     fun <T> accordionEnterSpec(): FiniteAnimationSpec<T> = spring(
@@ -113,7 +136,7 @@ object MoriMotion {
     /** Playful expressive spring for hero moments (FABs, covers, toggles). */
     fun <T> heroSpring(): FiniteAnimationSpec<T> = spring(
         dampingRatio = Spring.DampingRatioLowBouncy,
-        stiffness = Spring.StiffnessMediumLow,
+        stiffness = Spring.StiffnessMedium,
     )
 
     /** Calm fallback: short emphasized fades with no physics. */
@@ -187,13 +210,15 @@ object MoriMotion {
         tween(durationMillis = ExitScreenMs, easing = EmphasizedAccelerate)
 
     private const val PAGE_TURN_MS = 180
-    private const val DOUBLE_TAP_ZOOM_MS = 500
-    private const val FLING_GLIDE_MS = 500
-    private const val READER_FADE_IN_MS = 180
-    private const val READER_FADE_OUT_MS = 150
-    private const val COVER_MORPH_MS = 650
-    private const val TAB_ENTER_MS = 450
-    private const val TAB_EXIT_MS = 300
+    private const val DOUBLE_TAP_ZOOM_MS = 300
+    private const val FLING_GLIDE_MS = 360
+    private const val READER_FADE_IN_MS = 140
+    private const val READER_FADE_OUT_MS = ReaderFadeOutMs
+    private const val CHROME_ENTER_MS = 220
+    private const val CHROME_EXIT_MS = 160
+    private const val COVER_MORPH_MS = 240
+    private const val TAB_ENTER_MS = 200
+    private const val TAB_EXIT_MS = 140
 }
 
 /**

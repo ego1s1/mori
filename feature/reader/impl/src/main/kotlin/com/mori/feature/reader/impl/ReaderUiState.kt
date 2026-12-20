@@ -1,5 +1,6 @@
 package com.mori.feature.reader.impl
 
+import androidx.compose.runtime.Immutable
 import com.mori.core.model.ComicError
 import com.mori.core.model.DisplayFilter
 import com.mori.core.model.PageFit
@@ -11,6 +12,7 @@ import com.mori.core.model.TapInvertMode
 sealed interface ReaderUiState {
     data object Loading : ReaderUiState
 
+    @Immutable
     data class Ready(
         val comicId: String,
         val title: String,

@@ -24,12 +24,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,25 +63,24 @@ import com.mori.core.designsystem.SchemePickerRow
 import com.mori.core.designsystem.enter
 import com.mori.core.designsystem.exit
 import com.mori.core.designsystem.topSheet
-import com.mori.core.designsystem.MoriIconButton
 import com.mori.core.designsystem.MoriPrimaryButton
 import com.mori.core.designsystem.MoriTextButton
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import com.mori.core.designsystem.MoriTonalButton
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.sp
 import com.mori.core.model.ThemeMode
 import com.mori.core.model.ThemePreferences
 import com.mori.core.designsystem.MoriTheme
 import com.mori.core.designsystem.ThemePreviews
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 @Composable
 internal fun OnboardingRoute(
@@ -119,6 +116,7 @@ internal fun OnboardingRoute(
         onAction = viewModel::onAction,
         onOnboardingComplete = onOnboardingComplete,
         modifier = modifier,
+        finished = viewModel.finished,
     )
 }
 
@@ -132,7 +130,13 @@ internal fun OnboardingScreen(
     onAction: (OnboardingAction) -> Unit,
     onOnboardingComplete: () -> Unit,
     modifier: Modifier = Modifier,
+    finished: Flow<Unit> = emptyFlow(),
 ) {
+    // Navigation fires only after the completion flag commits (the ViewModel
+    // emits finished post-write, so a relaunch can never replay onboarding).
+    LaunchedEffect(finished) {
+        finished.collect { onOnboardingComplete() }
+    }
     Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         // Gated transitions hoisted out: transitionSpec is not a composable
         // context, so the expressive-aware specs resolve here.
@@ -156,10 +160,7 @@ internal fun OnboardingScreen(
         when (uiState) {
             OnboardingUiState.Welcome -> WelcomeContent(
                 onGetStarted = { onAction(OnboardingAction.GetStarted) },
-                onSkip = {
-                    onAction(OnboardingAction.Skip)
-                    onOnboardingComplete()
-                },
+                onSkip = { onAction(OnboardingAction.Skip) },
             )
             is OnboardingUiState.Folder -> WizardStep(
                 modifier = Modifier.testTag(OnboardingTestTags.FolderStep),
@@ -168,21 +169,18 @@ internal fun OnboardingScreen(
                 title = stringResource(R.string.onboarding_folder_title),
                 body = stringResource(R.string.onboarding_folder_body),
                 onBack = { onAction(OnboardingAction.BackStep) },
-                onSkip = {
-                    onAction(OnboardingAction.Skip)
-                    onOnboardingComplete()
-                },
+                onSkip = { onAction(OnboardingAction.Skip) },
+                primaryLabel = stringResource(R.string.onboarding_pick_folder),
+                onPrimary = onPickFolder,
+                primaryTestTag = OnboardingTestTags.PickFolder,
                 // An in-composition way forward that never depends on the
                 // system picker returning: linking stays optional.
-                onContinue = {
-                    onAction(OnboardingAction.Skip)
-                    onOnboardingComplete()
-                },
-                continueLabel = stringResource(R.string.onboarding_continue_without_linking),
-                continueCaption = "",
+                secondaryLabel = stringResource(R.string.onboarding_continue_without_linking),
+                onSecondary = { onAction(OnboardingAction.Skip) },
+                secondaryTestTag = OnboardingTestTags.StepContinue,
+                actionCaption = "",
             ) {
                 FolderOptions(
-                    onPickFolder = onPickFolder,
                     pickerHintVisible = uiState.pickerHintVisible,
                 )
             }
@@ -193,16 +191,11 @@ internal fun OnboardingScreen(
                 title = stringResource(R.string.onboarding_appearance_title),
                 body = stringResource(R.string.onboarding_appearance_body),
                 onBack = { onAction(OnboardingAction.BackStep) },
-                onSkip = {
-                    onAction(OnboardingAction.Skip)
-                    onOnboardingComplete()
-                },
-                onContinue = {
-                    onAction(OnboardingAction.Finish)
-                    onOnboardingComplete()
-                },
-                continueLabel = stringResource(R.string.onboarding_continue),
-                continueCaption = stringResource(R.string.onboarding_appearance_caption),
+                onSkip = { onAction(OnboardingAction.Skip) },
+                primaryLabel = stringResource(R.string.onboarding_continue),
+                onPrimary = { onAction(OnboardingAction.Finish) },
+                primaryTestTag = OnboardingTestTags.StepContinue,
+                actionCaption = stringResource(R.string.onboarding_appearance_caption),
             ) {
                 AppearanceOptions(theme = uiState.theme, onAction = onAction)
             }
@@ -236,8 +229,7 @@ private fun WelcomeContent(
     }
     fun visibleAt(index: Int) = step > index
     Column(modifier = modifier.fillMaxSize()) {
-        // Status-bar clearance: the brand/Skip row draws edge-to-edge and
-        // must clear the clock and status icons.
+        // Status-bar clearance: minimal informational brand header.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -252,9 +244,6 @@ private fun WelcomeContent(
                     .weight(1f)
                     .padding(horizontal = 12.dp, vertical = 16.dp),
             )
-            MoriTextButton(onClick = onSkip) {
-                Text(stringResource(R.string.onboarding_skip))
-            }
         }
         Column(
             verticalArrangement = Arrangement.Center,
@@ -304,9 +293,8 @@ private fun WelcomeContent(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = stringResource(R.string.onboarding_eyebrow),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MoriEmphasized.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = 4.sp,
                         textAlign = TextAlign.Center,
                     )
                     // Breathing room before the display headline: tight tracking
@@ -332,13 +320,26 @@ private fun WelcomeContent(
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(32.dp))
+        }
+        // Bottom-anchored thumb-reachable action bar.
+        Surface(
+            shape = MaterialTheme.shapes.topSheet,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             AnimatedVisibility(
                 visible = visibleAt(2),
                 enter = MoriMotion.enter(MoriEnterKind.RISE),
                 exit = MoriMotion.exit(MoriEnterKind.RISE),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                        .windowInsetsPadding(WindowInsets.navigationBars),
+                ) {
                     MoriPrimaryButton(
                         onClick = onGetStarted,
                         modifier = Modifier
@@ -347,12 +348,17 @@ private fun WelcomeContent(
                     ) {
                         Text(stringResource(R.string.onboarding_get_started))
                     }
+                    MoriTextButton(
+                        onClick = onSkip,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.onboarding_skip))
+                    }
                     Text(
                         text = stringResource(R.string.onboarding_get_started_caption),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 12.dp),
                     )
                 }
             }
@@ -362,12 +368,10 @@ private fun WelcomeContent(
 
 private const val WELCOME_STEPS = 3
 
-/** Folder step: the single question. The picker button launches SAF; the
- * surrounding card explains nothing is copied. A dismiss/deny surfaces an
- * inline hint instead of stalling the step. */
+/** Folder step: the single question. The surrounding card explains nothing is
+ * copied; a dismiss/deny surfaces an inline hint instead of stalling the step. */
 @Composable
 private fun FolderOptions(
-    onPickFolder: () -> Unit,
     pickerHintVisible: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -375,14 +379,6 @@ private fun FolderOptions(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        MoriPrimaryButton(
-            onClick = onPickFolder,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag(OnboardingTestTags.PickFolder),
-        ) {
-            Text(stringResource(R.string.onboarding_pick_folder))
-        }
         AnimatedVisibility(
             visible = pickerHintVisible,
             enter = MoriMotion.enter(MoriEnterKind.FADE),
@@ -409,9 +405,9 @@ private fun FolderOptions(
 }
 
 /**
- * Wizard step shell (reference style): back / STEP x OF n / Skip header,
- * segmented progress, display title + body, grouped option card, bottom CTA
- * zone on a tonal container with pill button + caption.
+ * Wizard step shell: minimal informational STEP x OF n header + segmented
+ * progress, display title + body, grouped option card, and a bottom-anchored
+ * thumb-reachable action bar with primary/secondary CTAs and Back/Skip.
  */
 @Composable
 private fun WizardStep(
@@ -421,35 +417,31 @@ private fun WizardStep(
     body: String,
     onBack: () -> Unit,
     onSkip: () -> Unit,
-    onContinue: (() -> Unit)? = null,
-    continueLabel: String,
-    continueCaption: String,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    primaryTestTag: String,
+    actionCaption: String,
     modifier: Modifier = Modifier,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    secondaryTestTag: String? = null,
     content: @Composable () -> Unit,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
-        // Same status-bar clearance as the welcome header.
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // Minimal informational header; actions live in the bottom thumb zone.
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 24.dp, vertical = 14.dp),
         ) {
-            MoriIconButton(onClick = onBack) {
-                Icon(imageVector = MoriIcons.Back, contentDescription = stringResource(R.string.onboarding_back))
-            }
             Text(
                 text = stringResource(R.string.onboarding_step, stepIndex + 1, totalSteps),
-                style = MaterialTheme.typography.labelLarge,
+                style = MoriEmphasized.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 2.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
             )
-            MoriTextButton(onClick = onSkip) {
-                Text(stringResource(R.string.onboarding_skip))
-            }
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -509,37 +501,67 @@ private fun WizardStep(
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
-        if (onContinue != null) {
-            // Muted bottom panel: the CTA button carries the emphasis, the
-            // panel itself stays a quiet tonal container.
-            Surface(
-                shape = MaterialTheme.shapes.topSheet,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth(),
+        // Bottom-anchored thumb-reachable action bar.
+        Surface(
+            shape = MaterialTheme.shapes.topSheet,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .padding(horizontal = 24.dp, vertical = 16.dp)
+                    .windowInsetsPadding(WindowInsets.navigationBars),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                MoriPrimaryButton(
+                    onClick = onPrimary,
                     modifier = Modifier
-                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                        .windowInsetsPadding(WindowInsets.navigationBars),
+                        .fillMaxWidth()
+                        .testTag(primaryTestTag),
                 ) {
-                    MoriPrimaryButton(
-                        onClick = { onContinue() },
-                        modifier = Modifier
+                    Text(primaryLabel)
+                }
+                if (secondaryLabel != null && onSecondary != null) {
+                    val secondaryModifier = if (secondaryTestTag != null) {
+                        Modifier
                             .fillMaxWidth()
-                            .testTag(OnboardingTestTags.StepContinue),
+                            .testTag(secondaryTestTag)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    }
+                    MoriTonalButton(
+                        onClick = onSecondary,
+                        modifier = secondaryModifier,
                     ) {
-                        Text(continueLabel)
+                        Text(secondaryLabel)
                     }
-                    if (continueCaption.isNotBlank()) {
-                        Text(
-                            text = continueCaption,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(top = 8.dp),
+                }
+                Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    MoriTextButton(onClick = onBack) {
+                        Icon(
+                            imageVector = MoriIcons.Back,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.onboarding_back))
                     }
+                    MoriTextButton(onClick = onSkip) {
+                        Text(stringResource(R.string.onboarding_skip))
+                    }
+                }
+                if (actionCaption.isNotBlank()) {
+                    Text(
+                        text = actionCaption,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

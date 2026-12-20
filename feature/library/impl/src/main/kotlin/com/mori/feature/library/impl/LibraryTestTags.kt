@@ -8,16 +8,14 @@ object LibraryTestTags {
     const val Loading = "libraryLoading"
     const val SearchClear = "librarySearchClear"
     const val SearchField = "librarySearchField"
+    const val TopBar = "libraryTopBar"
     const val FilterButton = "libraryFilterButton"
+    const val FilterDot = "libraryFilterDot"
     const val SortFilterSheet = "librarySortFilterSheet"
     const val EmptyState = "libraryEmpty"
     const val EmptyRescan = "libraryEmptyRescan"
     const val EmptyChooseFolder = "libraryEmptyChooseFolder"
     const val Snackbar = "librarySnackbar"
-
-    const val NowReadingHero = "libraryNowReadingHero"
-    const val HeroResume = "libraryHeroResume"
-    const val HeroDetails = "libraryHeroDetails"
 
     const val QuickFilterCapsule = "libraryQuickFilterCapsule"
     fun quickFilterChip(filter: LibraryFilter): String = "libraryQuickFilter:${filter.name}"

@@ -39,6 +39,7 @@ fun MoriSettingSwitch(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     titleStyle: TextStyle = MoriEmphasized.bodyLarge,
+    enabled: Boolean = true,
 ) {
     val haptics = rememberMoriHaptics()
     Row(
@@ -48,6 +49,7 @@ fun MoriSettingSwitch(
             .sizeIn(minHeight = 56.dp)
             .toggleable(
                 value = checked,
+                enabled = enabled,
                 onValueChange = { next ->
                     haptics(if (next) MoriHaptic.ToggleOn else MoriHaptic.ToggleOff)
                     onCheckedChange(next)
@@ -90,6 +92,7 @@ fun MoriSettingSwitch(
         Switch(
             checked = checked,
             onCheckedChange = null,
+            enabled = enabled,
             thumbContent = {
                 Icon(
                     imageVector = if (checked) MoriIcons.Check else MoriIcons.Close,

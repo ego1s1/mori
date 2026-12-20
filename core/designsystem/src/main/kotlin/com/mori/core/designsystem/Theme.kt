@@ -365,6 +365,7 @@ fun MoriTheme(
     dynamicColor: Boolean = true,
     colorScheme: ColorSchemeChoice = ColorSchemeChoice.MORI,
     amoled: Boolean = false,
+    expressiveMotion: Boolean = true,
     hapticsEnabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
@@ -382,12 +383,17 @@ fun MoriTheme(
         LocalAppFonts provides appFonts(darkTheme),
         LocalAmoled provides (amoled && darkTheme),
         LocalHapticsEnabled provides hapticsEnabled,
+        LocalExpressiveMotionEnabled provides expressiveMotion,
     ) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             typography = MoriTypography,
             shapes = MoriShapes,
-            motionScheme = MotionScheme.expressive(),
+            motionScheme = if (expressiveMotion) {
+                MotionScheme.expressive()
+            } else {
+                MotionScheme.standard()
+            },
             content = content,
         )
     }

@@ -34,17 +34,23 @@ internal class Cb7Archive(
     override val source: ComicSource.File = ComicSource.File(file)
 
     private val sevenZFile: SevenZFile = openSevenZ(file)
-    private val imageEntries: List<SevenZArchiveEntry> = loadImageEntries()
+    private val imageEntries: List<SevenZArchiveEntry>
     private var closed = false
 
-    override val metadata: ComicMetadata = parseComicInfo()
-    override val pages: List<ComicPage> = buildPages()
+    override val metadata: ComicMetadata
+    override val pages: List<ComicPage>
 
     init {
+        val allEntries = sevenZFile.entries.toList()
+        imageEntries = allEntries
+            .filter { !it.isDirectory && PageEntryNames.isPage(it.name) }
+            .sortedWith(compareBy(NaturalSort.comparator) { it.name })
         if (imageEntries.isEmpty()) {
             sevenZFile.close()
             throw EmptyArchiveException("No image entries found in '${source.file.name}'")
         }
+        metadata = parseComicInfo(allEntries)
+        pages = buildPages()
     }
 
     override suspend fun readPage(page: ComicPage): ByteArray = withContext(Dispatchers.IO) {
@@ -85,15 +91,8 @@ internal class Cb7Archive(
         )
     }
 
-    private fun loadImageEntries(): List<SevenZArchiveEntry> {
-        return sevenZFile.entries.toList()
-            .filter { !it.isDirectory }
-            .filter { PageEntryNames.isPage(it.name) }
-            .sortedWith(compareBy(NaturalSort.comparator) { it.name })
-    }
-
-    private fun parseComicInfo(): ComicMetadata {
-        val entry = sevenZFile.entries.toList()
+    private fun parseComicInfo(allEntries: List<SevenZArchiveEntry>): ComicMetadata {
+        val entry = allEntries
             .firstOrNull { PageEntryNames.basename(it.name).equals("ComicInfo.xml", ignoreCase = true) }
             ?: return ComicMetadata()
         return runCatching { sevenZFile.getInputStream(entry).use(ComicInfoParser::parse) }

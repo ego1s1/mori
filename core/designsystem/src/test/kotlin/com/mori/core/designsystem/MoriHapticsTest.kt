@@ -13,6 +13,12 @@ class MoriHapticsTest {
     }
 
     @Test
+    fun tapIsAliasForSelect() {
+        assertEquals(HapticFeedbackType.SegmentTick, MoriHaptic.Tap.type())
+        assertEquals(MoriHaptic.Select.type(), MoriHaptic.Tap.type())
+    }
+
+    @Test
     fun togglesHaveDistinctOnOff() {
         assertEquals(HapticFeedbackType.ToggleOn, MoriHaptic.ToggleOn.type())
         assertEquals(HapticFeedbackType.ToggleOff, MoriHaptic.ToggleOff.type())
@@ -31,6 +37,12 @@ class MoriHapticsTest {
     }
 
     @Test
+    fun warningSharesRejectPath() {
+        assertEquals(HapticFeedbackType.Reject, MoriHaptic.Warning.type())
+        assertEquals(MoriHaptic.Reject.type(), MoriHaptic.Warning.type())
+    }
+
+    @Test
     fun primaryActionIsAFirmConfirm() {
         assertEquals(HapticFeedbackType.Confirm, MoriHaptic.PrimaryAction.type())
     }
@@ -38,5 +50,6 @@ class MoriHapticsTest {
     @Test
     fun longPressMapsThrough() {
         assertEquals(HapticFeedbackType.LongPress, MoriHaptic.LongPress.type())
+        assertEquals(HapticFeedbackType.TextHandleMove, MoriHaptic.TextSelect.type())
     }
 }

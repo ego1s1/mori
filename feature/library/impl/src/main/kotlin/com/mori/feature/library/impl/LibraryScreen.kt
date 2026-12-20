@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -33,8 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -82,7 +83,9 @@ import com.mori.core.designsystem.windowWidthClass
 import com.mori.core.designsystem.MoriEmphasized
 import com.mori.core.designsystem.MoriEmptyState
 import com.mori.core.designsystem.MoriEnterKind
+import com.mori.core.designsystem.MoriFilledTonalIconButton
 import com.mori.core.designsystem.MoriHaptic
+import com.mori.core.designsystem.MoriIconButton
 import com.mori.core.designsystem.MoriIcons
 import com.mori.core.designsystem.MoriLoading
 import com.mori.core.designsystem.MoriMotion
@@ -202,10 +205,11 @@ fun LibraryScreen(
             onAction(LibraryAction.FolderSelected(uri))
         }
     }
-    val onChooseFolder: () -> Unit = {
-        folderPicker.launch(null)
+    val onChooseFolder: () -> Unit = remember(folderPicker) {
+        { folderPicker.launch(null) }
     }
     Scaffold(
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             val success = uiState as? LibraryUiState.Success
             if (success != null) {
@@ -297,9 +301,7 @@ private fun LibraryContent(
     modifier: Modifier = Modifier,
 ) {
     val gridState = rememberLazyGridState()
-    // Filter switches rebuild the list (and the Now Reading hero appears /
-    // disappears). Reset scroll so the hero never lands half-scrolled under
-    // the floating search bar — the Unread -> All glitch.
+    // Filter switches rebuild the list; reset scroll so the grid starts at the top.
     LaunchedEffect(query.filter, query.text) {
         gridState.scrollToItem(0)
     }
@@ -325,9 +327,9 @@ private fun LibraryContent(
                 )
             }
         }
-        val haptics = rememberMoriHaptics()
         val keyboard = LocalSoftwareKeyboardController.current
         val focusManager = LocalFocusManager.current
+        val expressiveMotion = LocalExpressiveMotionEnabled.current
         val searchFloating by remember {
             derivedStateOf {
                 gridState.firstVisibleItemIndex > 0 ||
@@ -335,15 +337,25 @@ private fun LibraryContent(
             }
         }
         val floatColor by animateColorAsState(
-            if (searchFloating) {
+            targetValue = if (searchFloating) {
                 MaterialTheme.colorScheme.surfaceContainerHighest
             } else {
                 MaterialTheme.colorScheme.surfaceContainerHigh
             },
+            animationSpec = if (expressiveMotion) {
+                MoriMotion.defaultEffectsSpec()
+            } else {
+                MoriMotion.calmFade()
+            },
             label = "searchPanelColor",
         )
         val floatElevation by animateDpAsState(
-            if (searchFloating) 6.dp else 0.dp,
+            targetValue = if (searchFloating) 6.dp else 0.dp,
+            animationSpec = if (expressiveMotion) {
+                MoriMotion.defaultEffectsSpec()
+            } else {
+                MoriMotion.calmFade()
+            },
             label = "searchPanelElevation",
         )
 
@@ -394,9 +406,8 @@ private fun LibraryContent(
                         },
                         trailingIcon = {
                             if (query.text.isNotEmpty()) {
-                                IconButton(
+                                MoriIconButton(
                                     onClick = {
-                                        haptics(MoriHaptic.Select)
                                         onAction(LibraryAction.SearchTextChanged(""))
                                     },
                                     modifier = Modifier.testTag(LibraryTestTags.SearchClear),
@@ -443,7 +454,7 @@ private fun LibraryContent(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LibraryTopBar(
+internal fun LibraryTopBar(
     filterActive: Boolean,
     onAction: (LibraryAction) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
@@ -454,7 +465,7 @@ private fun LibraryTopBar(
         scrollBehavior = scrollBehavior,
         actions = {
             Box {
-                FilledTonalIconButton(
+                MoriFilledTonalIconButton(
                     onClick = { onAction(LibraryAction.OpenFilter) },
                     modifier = Modifier.testTag(LibraryTestTags.FilterButton),
                 ) {
@@ -472,12 +483,13 @@ private fun LibraryTopBar(
                             .background(
                                 MaterialTheme.colorScheme.primary,
                                 CircleShape,
-                            ),
+                            )
+                            .testTag(LibraryTestTags.FilterDot),
                     )
                 }
             }
         },
-        modifier = modifier,
+        modifier = modifier.testTag(LibraryTestTags.TopBar),
     )
 }
 
@@ -521,12 +533,23 @@ private fun LibraryBody(
     }
     // Fixed reserve for the floating search panel (112dp) plus breathing
     // room: constant by construction, so scroll never relayouts the grid.
-    val gridPadding = PaddingValues(
-        start = 12.dp,
-        top = SearchSlotTop,
-        end = 12.dp,
-        bottom = FloatingChromeBottomReserve,
-    )
+    val gridPadding = remember {
+        PaddingValues(
+            start = 12.dp,
+            top = SearchSlotTop,
+            end = 12.dp,
+            bottom = FloatingChromeBottomReserve,
+        )
+    }
+    val onFilterSelect: (LibraryFilter) -> Unit = remember(onAction) {
+        { filter -> onAction(LibraryAction.FilterSelected(filter)) }
+    }
+    val onRefresh: () -> Unit = remember(onAction) {
+        { onAction(LibraryAction.Refresh) }
+    }
+    val placementSpec: FiniteAnimationSpec<IntOffset> = remember {
+        MoriMotion.defaultSpatialSpec()
+    }
     Box(modifier = modifier.fillMaxWidth()) {
         if (comics.isEmpty()) {
             Column(
@@ -537,13 +560,13 @@ private fun LibraryBody(
             ) {
                 LibraryQuickFilters(
                     selectedFilter = query.filter,
-                    onFilterSelect = { onAction(LibraryAction.FilterSelected(it)) },
+                    onFilterSelect = onFilterSelect,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
                 LibraryEmptyState(
                     searching = query.text.isNotBlank(),
                     linked = linked,
-                    onRefresh = { onAction(LibraryAction.Refresh) },
+                    onRefresh = onRefresh,
                     onChooseFolder = onChooseFolder,
                 )
             }
@@ -582,34 +605,10 @@ private fun LibraryBody(
                     ) {
                         LibraryQuickFilters(
                             selectedFilter = query.filter,
-                            onFilterSelect = { onAction(LibraryAction.FilterSelected(it)) },
+                            onFilterSelect = onFilterSelect,
                             // Grid supplies 12dp; +4dp matches the 16dp search inset.
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
-                    }
-
-                    // "Now Reading" Hero Spotlight Card
-                    val nowReading = if (query.text.isBlank() && query.filter == LibraryFilter.ALL) {
-                        comics.firstOrNull { it.isInProgress && it.error == null }
-                    } else null
-
-                    if (nowReading != null && sections.isEmpty()) {
-                        item(
-                            span = { GridItemSpan(maxLineSpan) },
-                            key = "hero_now_reading_${nowReading.id}",
-                            contentType = "nowReadingHero",
-                        ) {
-                            NowReadingHeroCard(
-                                comic = nowReading,
-                                onResume = onCardRead,
-                                onDetails = onCardDetails,
-                                modifier = Modifier.animateItem(
-                                    fadeInSpec = null,
-                                    fadeOutSpec = null,
-                                    placementSpec = MoriMotion.defaultSpatialSpec(),
-                                ),
-                            )
-                        }
                     }
 
                     if (sections.isNotEmpty()) {
@@ -620,17 +619,16 @@ private fun LibraryBody(
                                 key = "shelf-header-${section.id}",
                                 contentType = "shelfHeader",
                             ) {
+                                val onToggle = remember(onAction, section.id) {
+                                    { onAction(LibraryAction.ToggleShelfCollapsed(section.id)) }
+                                }
                                 ShelfSectionHeader(
                                     section = section,
-                                    onToggle = {
-                                        onAction(
-                                            LibraryAction.ToggleShelfCollapsed(section.id),
-                                        )
-                                    },
+                                    onToggle = onToggle,
                                     modifier = Modifier.animateItem(
                                         fadeInSpec = null,
                                         fadeOutSpec = null,
-                                        placementSpec = MoriMotion.defaultSpatialSpec(),
+                                        placementSpec = placementSpec,
                                     ),
                                 )
                             }
@@ -641,6 +639,7 @@ private fun LibraryBody(
                                 onCardRead = onCardRead,
                                 onCardDetails = onCardDetails,
                                 launchingId = launchingId,
+                                placementSpec = placementSpec,
                                 contentVisible = !section.collapsed,
                             )
                         }
@@ -652,6 +651,7 @@ private fun LibraryBody(
                             onCardRead = onCardRead,
                             onCardDetails = onCardDetails,
                             launchingId = launchingId,
+                            placementSpec = placementSpec,
                         )
                     }
                 }
@@ -678,6 +678,7 @@ private fun LazyGridScope.comicItems(
     onCardRead: (Comic) -> Unit,
     onCardDetails: (Comic) -> Unit,
     launchingId: String?,
+    placementSpec: FiniteAnimationSpec<IntOffset>,
     contentVisible: Boolean = true,
 ) {
     if (!contentVisible) return
@@ -689,7 +690,7 @@ private fun LazyGridScope.comicItems(
         val itemModifier = Modifier.animateItem(
             fadeInSpec = null,
             fadeOutSpec = null,
-            placementSpec = MoriMotion.defaultSpatialSpec(),
+            placementSpec = placementSpec,
         )
         when (displayMode) {
             LibraryDisplayMode.COMPACT_GRID -> ComicCard(

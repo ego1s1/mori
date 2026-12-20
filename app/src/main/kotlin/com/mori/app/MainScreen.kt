@@ -10,17 +10,24 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.FloatingToolbarExitDirection
 import androidx.compose.runtime.Composable
@@ -40,12 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.mori.core.designsystem.LocalExpressiveMotionEnabled
 import com.mori.core.designsystem.LocalNavAnimatedVisibilityScope
+import com.mori.core.designsystem.MoriIcons
 import com.mori.core.designsystem.MoriMotion
 import com.mori.core.model.ResumeTarget
 import com.mori.feature.stats.impl.StatsTabContent
@@ -184,106 +193,154 @@ internal fun MainScreen(
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
         modifier = modifier,
     ) { padding ->
-        Box(modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)) {
-            // No entry animation here: the NavHost transition already carries
-            // the arrival. A second scale-in stacked on top read as a glitch.
-            // Tab travel is a directional glide (fixed-time tweens retarget
-            // cleanly on rapid hops); calm motion crossfades instead.
-            AnimatedContent(
-                targetState = selectedTab,
-                transitionSpec = {
-                    if (!expressiveMotion) {
-                        fadeIn(animationSpec = MoriMotion.calmFade()) togetherWith
-                            fadeOut(animationSpec = MoriMotion.calmFade())
-                    } else {
-                        // Directional glide: entering content drifts in from
-                        // the travel side while the old one recedes — a beat
-                        // longer than screen chrome so tab travel reads as
-                        // deliberate, subtler than a full slide.
-                        val forward = targetState > initialState
-                        val sign = if (forward) 1 else -1
-                        (fadeIn(animationSpec = MoriMotion.tabEnterSpec()) +
-                            slideInHorizontally(animationSpec = MoriMotion.tabEnterSpec()) { sign * it / 4 }) togetherWith
-                            (fadeOut(animationSpec = MoriMotion.tabExitSpec()) +
-                                slideOutHorizontally(animationSpec = MoriMotion.tabExitSpec()) { -sign * it / 4 })
-                    }
-                },
-                label = "mainTabs",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val pull = backPreview.value
-                        translationX = pull * size.width * 0.08f
-                        val settle = 1f - 0.02f * pull
-                        scaleX = settle
-                        scaleY = settle
-                    },
-            ) { tab ->
-                tabStateHolder.SaveableStateProvider(tab) {
-                    when (tab) {
-                        LIBRARY_TAB -> LibraryTabContent(
-                            onReadClick = handleReadClick,
-                            onComicLongClick = onComicLongClick,
-                            onResumeAvailable = { if (it != resume) resume = it },
-                        )
-                        STATS_TAB -> StatsTabContent()
-                        else -> SettingsTabContent(
-                            onLicensesClick = onLicensesClick,
-                            appVersion = BuildConfig.VERSION_NAME,
-                        )
-                    }
-                }
-            }
-            // No enter/exit animation: this bar is always on screen, and replaying
-            // a slide-up whenever MainScreen re-enters composition (e.g. returning
-            // from the reader) left it visibly low for a beat before it settled.
-            // The nav-bar inset animates back in as the reader's hidden system
-            // bars return; reading it live made the bar sit low for a beat and
-            // snap up. Track the running maximum of the live inset so the bar
-            // keeps its settled height across that transition.
-            //
-            // The source is navigationBars, never safeDrawing: safeDrawing
-            // includes the IME, so opening search latched keyboard height and
-            // parked the pill mid-screen until restart. The clamp below is
-            // belt-and-braces so no inset spike can ever lift the bar again.
-            val liveNavBottom = WindowInsets.navigationBars
-                .only(WindowInsetsSides.Bottom)
-                .asPaddingValues()
-                .calculateBottomPadding()
-            val latchedNavBottom = rememberSaveable { mutableFloatStateOf(liveNavBottom.value) }
-            SideEffect {
-                if (liveNavBottom.value > latchedNavBottom.floatValue) {
-                    latchedNavBottom.floatValue = liveNavBottom.value
-                }
-            }
-            val navBottom = maxOf(liveNavBottom.value, latchedNavBottom.floatValue).dp
-                .coerceAtMost(MaxChromeBottomInset)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = navBottom + 16.dp),
-            ) {
-                // Pill + resume are centred together as one unit, so the
-                // group's centroid sits on the screen centre.
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.align(Alignment.Center),
-                ) {
-                    MainNavigator(
-                        selectedTab = selectedTab,
-                        onSelectTab = { tab ->
-                            selectedTab = tab
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+        ) {
+            val useRail = maxWidth >= 600.dp
+            Row(modifier = Modifier.fillMaxSize()) {
+                if (useRail) {
+                    NavigationRail(
+                        header = {
+                            resume?.let { target ->
+                                ResumeButton(
+                                    title = target.title,
+                                    onClick = { handleReadClick(target.comicId, target.pageIndex) },
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+                            }
                         },
-                        scrollBehavior = toolbarScrollBehavior,
-                    )
-                    resume?.let { target ->
-                        ResumeButton(
-                            title = target.title,
-                            onClick = { handleReadClick(target.comicId, target.pageIndex) },
+                        modifier = Modifier.windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start),
+                        ),
+                    ) {
+                        NavigationRailItem(
+                            selected = selectedTab == LIBRARY_TAB,
+                            onClick = { selectedTab = LIBRARY_TAB },
+                            icon = { Icon(MoriIcons.MenuBook, contentDescription = null) },
+                            label = { Text(stringResource(R.string.main_tab_library)) },
                         )
+                        NavigationRailItem(
+                            selected = selectedTab == STATS_TAB,
+                            onClick = { selectedTab = STATS_TAB },
+                            icon = { Icon(MoriIcons.BarChart, contentDescription = null) },
+                            label = { Text(stringResource(R.string.main_tab_stats)) },
+                        )
+                        NavigationRailItem(
+                            selected = selectedTab == SETTINGS_TAB,
+                            onClick = { selectedTab = SETTINGS_TAB },
+                            icon = { Icon(MoriIcons.Settings, contentDescription = null) },
+                            label = { Text(stringResource(R.string.main_tab_settings)) },
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxSize(),
+                ) {
+                    // No entry animation here: the NavHost transition already carries
+                    // the arrival. A second scale-in stacked on top read as a glitch.
+                    // Tab travel is a directional glide (fixed-time tweens retarget
+                    // cleanly on rapid hops); calm motion crossfades instead.
+                    AnimatedContent(
+                        targetState = selectedTab,
+                        transitionSpec = {
+                            if (!expressiveMotion) {
+                                fadeIn(animationSpec = MoriMotion.calmFade()) togetherWith
+                                    fadeOut(animationSpec = MoriMotion.calmFade())
+                            } else {
+                                // Directional glide: entering content drifts in from
+                                // the travel side while the old one recedes — a beat
+                                // longer than screen chrome so tab travel reads as
+                                // deliberate, subtler than a full slide.
+                                val forward = targetState > initialState
+                                val sign = if (forward) 1 else -1
+                                (fadeIn(animationSpec = MoriMotion.tabEnterSpec()) +
+                                    slideInHorizontally(animationSpec = MoriMotion.tabEnterSpec()) { sign * it / 4 }) togetherWith
+                                    (fadeOut(animationSpec = MoriMotion.tabExitSpec()) +
+                                        slideOutHorizontally(animationSpec = MoriMotion.tabExitSpec()) { -sign * it / 4 })
+                            }
+                        },
+                        label = "mainTabs",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val pull = backPreview.value
+                                translationX = pull * size.width * 0.08f
+                                val settle = 1f - 0.02f * pull
+                                scaleX = settle
+                                scaleY = settle
+                            },
+                    ) { tab ->
+                        tabStateHolder.SaveableStateProvider(tab) {
+                            when (tab) {
+                                LIBRARY_TAB -> LibraryTabContent(
+                                    onReadClick = handleReadClick,
+                                    onComicLongClick = onComicLongClick,
+                                    onResumeAvailable = { if (it != resume) resume = it },
+                                )
+                                STATS_TAB -> StatsTabContent(onReadClick = { comicId -> handleReadClick(comicId, 0) })
+                                else -> SettingsTabContent(
+                                    onLicensesClick = onLicensesClick,
+                                    appVersion = BuildConfig.VERSION_NAME,
+                                )
+                            }
+                        }
+                    }
+                    if (!useRail) {
+                        // No enter/exit animation: this bar is always on screen, and replaying
+                        // a slide-up whenever MainScreen re-enters composition (e.g. returning
+                        // from the reader) left it visibly low for a beat before it settled.
+                        // The nav-bar inset animates back in as the reader's hidden system
+                        // bars return; reading it live made the bar sit low for a beat and
+                        // snap up. Track the running maximum of the live inset so the bar
+                        // keeps its settled height across that transition.
+                        //
+                        // The source is navigationBars, never safeDrawing: safeDrawing
+                        // includes the IME, so opening search latched keyboard height and
+                        // parked the pill mid-screen until restart. The clamp below is
+                        // belt-and-braces so no inset spike can ever lift the bar again.
+                        val liveNavBottom = WindowInsets.navigationBars
+                            .only(WindowInsetsSides.Bottom)
+                            .asPaddingValues()
+                            .calculateBottomPadding()
+                        val latchedNavBottom = rememberSaveable { mutableFloatStateOf(liveNavBottom.value) }
+                        SideEffect {
+                            if (liveNavBottom.value > latchedNavBottom.floatValue) {
+                                latchedNavBottom.floatValue = liveNavBottom.value
+                            }
+                        }
+                        val navBottom = maxOf(liveNavBottom.value, latchedNavBottom.floatValue).dp
+                            .coerceAtMost(MaxChromeBottomInset)
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = navBottom + 16.dp),
+                        ) {
+                            // Pill + resume are centred together as one unit, so the
+                            // group's centroid sits on the screen centre.
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.align(Alignment.Center),
+                            ) {
+                                MainNavigator(
+                                    selectedTab = selectedTab,
+                                    onSelectTab = { tab ->
+                                        selectedTab = tab
+                                    },
+                                    scrollBehavior = toolbarScrollBehavior,
+                                )
+                                resume?.let { target ->
+                                    ResumeButton(
+                                        title = target.title,
+                                        onClick = { handleReadClick(target.comicId, target.pageIndex) },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

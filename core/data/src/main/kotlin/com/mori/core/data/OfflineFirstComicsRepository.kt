@@ -108,9 +108,9 @@ internal class OfflineFirstComicsRepository @Inject constructor(
         docs.forEachIndexed { index, doc ->
             val uri = doc.uri.toString()
             val name = doc.name
-            try {
+            runCatching {
                 val known = knownById[uri]
-                val row = if (known != null && known.sourceModified == doc.modified &&
+                if (known != null && known.sourceModified == doc.modified &&
                     known.coverPath?.let { File(it).isFile } == true
                 ) {
                     known
@@ -126,17 +126,21 @@ internal class OfflineFirstComicsRepository @Inject constructor(
                             sourceModified = doc.modified,
                         )
                 }
-                rows += row
-                // indexFile converts backend failures into error rows rather
-                // than throwing: count them as failed, like refresh indexing.
-                if (row.error != null) {
+            }.fold(
+                onSuccess = { row ->
+                    rows += row
+                    // indexFile converts backend failures into error rows rather
+                    // than throwing: count them as failed, like refresh indexing.
+                    if (row.error != null) {
+                        failed += 1
+                    }
+                },
+                onFailure = { e ->
+                    // Cancellations must propagate so indexing stays abortable.
+                    if (e is CancellationException) throw e
                     failed += 1
-                }
-            } catch (e: Exception) {
-                // Cancellations must propagate so indexing stays abortable.
-                if (e is CancellationException) throw e
-                failed += 1
-            }
+                },
+            )
             onProgress(index + 1, docs.size)
         }
         if (rows.isNotEmpty()) {
@@ -169,7 +173,7 @@ internal class OfflineFirstComicsRepository @Inject constructor(
         // user original is never touched; progress/bookmarks carry over via
         // `existing`. A vanished document unlinks the row.
         val doc = treeLister.resolve(Uri.parse(row.sourcePath)) ?: return@withContext null
-        return@withContext try {
+        return@withContext runCatching {
             val temp = linkedCache.materialize(doc.uri, doc.name)
             val updated = indexFile(
                 temp,
@@ -184,12 +188,13 @@ internal class OfflineFirstComicsRepository @Inject constructor(
             )
             dao.upsert(updated)
             updated.toModel()
-        } catch (e: Exception) {
+        }.getOrElse { e ->
             // Typed failure, not silence: stamp the row with the mapped
             // error (progress/bookmarks preserved) so detail/reader show
             // the specific Failed(error) card. Null stays reserved for a
             // vanished document (no row / unresolvable URI above).
             if (e is CancellationException) throw e
+            if (e !is Exception) throw e
             val errored = row.copy(
                 error = mapError(e).name,
                 updatedAt = System.currentTimeMillis(),
@@ -503,14 +508,14 @@ internal class OfflineFirstComicsRepository @Inject constructor(
         ) {
             return known
         }
-        return try {
+        return runCatching {
             val inspected = backend.inspect(file)
             val format = comicFormatFor(file.name)
             val title = inspected.metadata.title?.takeIf { it.isNotBlank() }
                 ?: fallbackTitle ?: file.nameWithoutExtension
             val coverPath = covers.generateCover(file, coverId, inspected.pages)
                 ?: known?.coverPath?.takeIf { File(it).isFile }
-            val row = ComicEntity(
+            ComicEntity(
                 id = file.name,
                 title = title,
                 series = inspected.metadata.series,
@@ -526,8 +531,9 @@ internal class OfflineFirstComicsRepository @Inject constructor(
                 createdAt = known?.createdAt ?: now,
                 updatedAt = known?.updatedAt ?: now,
             )
-            row
-        } catch (e: Exception) {
+        }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            if (e !is Exception) throw e
             val error = mapError(e)
             (known ?: emptyRow(file, now, fallbackTitle)).copy(
                 pageCount = 0,

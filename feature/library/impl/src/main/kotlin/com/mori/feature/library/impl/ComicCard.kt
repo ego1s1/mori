@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.mori.core.designsystem.LocalExpressiveMotionEnabled
 import com.mori.core.designsystem.MoriCoverArt
 import com.mori.core.designsystem.MoriHaptic
 import com.mori.core.designsystem.MoriIcons
@@ -89,11 +90,16 @@ internal fun ComicCard(
             onDetails(comic)
         }
     }
+    val expressiveMotion = LocalExpressiveMotionEnabled.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = MoriMotion.defaultSpatialSpec(),
+        animationSpec = if (expressiveMotion) {
+            MoriMotion.defaultSpatialSpec()
+        } else {
+            MoriMotion.calmFade()
+        },
         label = "comicCardScale",
     )
     val bookmarkedLabel = stringResource(R.string.library_card_bookmarked)
@@ -234,11 +240,13 @@ internal fun ComfortableComicCard(
         }
     }
     val bookmarkedLabel = stringResource(R.string.library_card_bookmarked)
-    val subtitle = listOfNotNull(
-        comic.series?.takeIf { it.isNotBlank() },
-        comic.number?.takeIf { it.isNotBlank() }?.let { "#$it" },
-    ).joinToString(" ").ifBlank {
-        if (comic.pageCount > 0) "${comic.pageCount} pages" else null
+    val subtitle = remember(comic.series, comic.number, comic.pageCount) {
+        listOfNotNull(
+            comic.series?.takeIf { it.isNotBlank() },
+            comic.number?.takeIf { it.isNotBlank() }?.let { "#$it" },
+        ).joinToString(" ").ifBlank {
+            if (comic.pageCount > 0) "${comic.pageCount} pages" else null
+        }
     }
 
     Surface(
@@ -399,17 +407,19 @@ internal fun CoverOnlyComicCard(
             )
 
             // Bottom title overlay with gradient scrim
+            val scrimColor = MaterialTheme.colorScheme.scrim
+            val titleScrimBrush = remember(scrimColor) {
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.5f to scrimColor.copy(alpha = 0.5f),
+                    1f to scrimColor.copy(alpha = 0.85f),
+                )
+            }
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Transparent,
-                            0.5f to Color.Black.copy(alpha = 0.5f),
-                            1f to Color.Black.copy(alpha = 0.85f),
-                        ),
-                    )
+                    .background(titleScrimBrush)
                     .padding(8.dp),
             ) {
                 Column {
@@ -535,11 +545,13 @@ internal fun ComicListRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val info = listOfNotNull(
-                    comic.series?.takeIf { it.isNotBlank() },
-                    if (comic.pageCount > 0) "${comic.pageCount}p" else null,
-                    if (comic.isInProgress) "${comic.pagesLeft} left" else null,
-                ).joinToString(" • ")
+                val info = remember(comic.series, comic.pageCount, comic.pagesLeft, comic.isInProgress) {
+                    listOfNotNull(
+                        comic.series?.takeIf { it.isNotBlank() },
+                        if (comic.pageCount > 0) "${comic.pageCount}p" else null,
+                        if (comic.isInProgress) "${comic.pagesLeft} left" else null,
+                    ).joinToString(" • ")
+                }
 
                 if (info.isNotBlank()) {
                     Text(

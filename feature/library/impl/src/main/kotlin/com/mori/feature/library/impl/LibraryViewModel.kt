@@ -375,7 +375,7 @@ class LibraryViewModel @Inject constructor(
             try {
                 do {
                     reindexQueued.set(false)
-                    try {
+                    runCatching {
                         val treeUris = preferences.sourceTreeUris.first().map(android.net.Uri::parse)
                         if (treeUris.isEmpty()) return@launch
                         val report = repository.indexLinkedTrees(treeUris) { done, total ->
@@ -386,7 +386,7 @@ class LibraryViewModel @Inject constructor(
                         if (report.failed > 0) {
                             messageChannel.trySend(LibraryMessage.IndexFailed(report.failed))
                         }
-                    } catch (e: Exception) {
+                    }.onFailure { e ->
                         if (e is CancellationException) throw e
                         messageChannel.trySend(LibraryMessage.RescanFailed)
                     }

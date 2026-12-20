@@ -402,15 +402,6 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun heroSpotlightCardRendersForInProgressComic() {
-        setScreen(success())
-
-        composeTestRule.onNodeWithTag(LibraryTestTags.NowReadingHero).assertIsDisplayed()
-        composeTestRule.onNodeWithTag(LibraryTestTags.HeroResume).assertIsDisplayed()
-        composeTestRule.onNodeWithTag(LibraryTestTags.HeroDetails).assertIsDisplayed()
-    }
-
-    @Test
     fun quickFilterChipDispatchesSelection() {
         val actions = mutableListOf<LibraryAction>()
         setScreen(success(), actions = actions)

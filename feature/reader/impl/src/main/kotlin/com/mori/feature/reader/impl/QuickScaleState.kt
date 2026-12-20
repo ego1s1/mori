@@ -1,5 +1,6 @@
 package com.mori.feature.reader.impl
 
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerId
 
@@ -10,6 +11,7 @@ import androidx.compose.ui.input.pointer.PointerId
  * hold-drag then zooms continuously; a clean lift falls through to the
  * stepped double-tap zoom. A second finger disarms (pinch takes over).
  */
+@Stable
 internal class QuickScaleState {
     var armed: Boolean = false
         private set

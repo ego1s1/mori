@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.mori.core.designsystem.LocalExpressiveMotionEnabled
 import com.mori.core.designsystem.MoriHaptic
 import com.mori.core.designsystem.MoriIcons
@@ -61,13 +60,18 @@ internal fun MainNavigator(
     scrollBehavior: FloatingToolbarScrollBehavior,
     modifier: Modifier = Modifier,
 ) {
-    val primary = MaterialTheme.colorScheme.primary
-    val onPrimary = MaterialTheme.colorScheme.onPrimary
-    val primaryContainer = MaterialTheme.colorScheme.primaryContainer
-    val onPrimaryContainer = MaterialTheme.colorScheme.onPrimaryContainer
+    val surfaceContainerHigh = MaterialTheme.colorScheme.surfaceContainerHigh
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val secondaryContainer = MaterialTheme.colorScheme.secondaryContainer
+    val onSecondaryContainer = MaterialTheme.colorScheme.onSecondaryContainer
     val expressive = LocalExpressiveMotionEnabled.current
     val motionScheme = MaterialTheme.motionScheme
-    val toggleButtonColors = toggleColors(primary, onPrimary, primaryContainer, onPrimaryContainer)
+    val toggleButtonColors = toggleColors(
+        container = surfaceContainerHigh,
+        content = onSurfaceVariant,
+        checkedContainer = secondaryContainer,
+        checkedContent = onSecondaryContainer,
+    )
     val navExpandSpec: () -> androidx.compose.animation.core.FiniteAnimationSpec<androidx.compose.ui.unit.IntSize> =
         { if (expressive) motionScheme.defaultSpatialSpec() else MoriMotion.calmFade() }
 
@@ -76,9 +80,8 @@ internal fun MainNavigator(
     HorizontalFloatingToolbar(
         expanded = true,
         scrollBehavior = scrollBehavior,
-        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(
-            toolbarContainerColor = primaryContainer,
-            toolbarContentColor = onPrimaryContainer,
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+            toolbarContainerColor = surfaceContainerHigh,
         ),
         modifier = modifier.testTag(MainTestTags.Navigator),
     ) {
@@ -118,15 +121,15 @@ internal fun MainNavigator(
 @Composable
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 private fun toggleColors(
-    primary: androidx.compose.ui.graphics.Color,
-    onPrimary: androidx.compose.ui.graphics.Color,
-    primaryContainer: androidx.compose.ui.graphics.Color,
-    onPrimaryContainer: androidx.compose.ui.graphics.Color,
+    container: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color,
+    checkedContainer: androidx.compose.ui.graphics.Color,
+    checkedContent: androidx.compose.ui.graphics.Color,
 ) = ToggleButtonDefaults.toggleButtonColors(
-    containerColor = primaryContainer,
-    contentColor = onPrimaryContainer,
-    checkedContainerColor = primary,
-    checkedContentColor = onPrimary,
+    containerColor = container,
+    contentColor = content,
+    checkedContainerColor = checkedContainer,
+    checkedContentColor = checkedContent,
 )
 
 /**
@@ -181,8 +184,7 @@ private fun NavDestination(
                 ) {
                     Text(
                         text = label,
-                        fontSize = 16.sp,
-                        lineHeight = 24.sp,
+                        style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Clip,

@@ -3,19 +3,19 @@ package com.mori.feature.stats.impl
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +63,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mori.core.common.formatDuration
@@ -78,6 +76,7 @@ import com.mori.core.designsystem.MoriContentWell
 import com.mori.core.designsystem.MoriCoverArt
 import com.mori.core.designsystem.MoriEmptyState
 import com.mori.core.designsystem.MoriEmphasized
+import com.mori.core.designsystem.MoriHaptic
 import com.mori.core.designsystem.MoriIcons
 import com.mori.core.designsystem.MoriLoading
 import com.mori.core.designsystem.MoriMotion
@@ -85,6 +84,7 @@ import com.mori.core.designsystem.MoriSectionCard
 import com.mori.core.designsystem.MoriSectionHeader
 import com.mori.core.designsystem.MoriTheme
 import com.mori.core.designsystem.ThemePreviews
+import com.mori.core.designsystem.rememberMoriHaptics
 import com.mori.core.model.Comic
 import com.mori.core.model.ComicFormat
 import com.mori.core.model.DailyReadingStat
@@ -99,20 +99,29 @@ import java.util.Locale
  * content; the ViewModel type never appears in a public signature.
  */
 @Composable
-fun StatsTabContent(modifier: Modifier = Modifier) {
-    StatsRouteContent(modifier = modifier, viewModel = hiltViewModel())
+fun StatsTabContent(
+    modifier: Modifier = Modifier,
+    onReadClick: ((String) -> Unit)? = null,
+) {
+    StatsRouteContent(
+        modifier = modifier,
+        viewModel = hiltViewModel(),
+        onReadClick = onReadClick,
+    )
 }
 
 @Composable
 internal fun StatsRouteContent(
     modifier: Modifier = Modifier,
     viewModel: StatsViewModel,
+    onReadClick: ((String) -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     StatsScreen(
         uiState = uiState,
         onAction = viewModel::onAction,
         modifier = modifier,
+        onReadClick = onReadClick,
     )
 }
 
@@ -123,8 +132,9 @@ internal fun StatsScreen(
     onAction: (StatsAction) -> Unit,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    onReadClick: ((String) -> Unit)? = null,
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
         topBar = {
             MoriCollapsingTopBar(
@@ -132,6 +142,7 @@ internal fun StatsScreen(
                 scrollBehavior = scrollBehavior,
             )
         },
+        contentWindowInsets = WindowInsets(0),
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -144,6 +155,7 @@ internal fun StatsScreen(
                     state = uiState,
                     onAction = onAction,
                     listState = listState,
+                    onReadClick = onReadClick,
                 )
             }
         }
@@ -156,6 +168,7 @@ private fun StatsContent(
     onAction: (StatsAction) -> Unit,
     listState: LazyListState,
     modifier: Modifier = Modifier,
+    onReadClick: ((String) -> Unit)? = null,
 ) {
     MoriContentWell(modifier = modifier) {
         if (state.totals.totalSessions == 0) {
@@ -215,7 +228,10 @@ private fun StatsContent(
                     )
                 }
                 items(state.topBooks, key = { it.comic.id }) { book ->
-                    TopBookRow(book = book)
+                    TopBookRow(
+                        book = book,
+                        onClick = onReadClick?.let { callback -> { callback(book.comic.id) } },
+                    )
                 }
             }
         }
@@ -290,7 +306,7 @@ private fun ReadingTimeHeroCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.primaryContainer,
         tonalElevation = 2.dp,
         modifier = modifier,
@@ -358,11 +374,13 @@ private fun StaggeredDurationHero(
                     // Hours numeral: Large displayFlex upright
                     Text(
                         text = "$h",
-                        style = MaterialTheme.typography.displayLarge.copy(
+                        style = (if (h >= 100) {
+                            MaterialTheme.typography.displayMedium
+                        } else {
+                            MaterialTheme.typography.displayLarge
+                        }).copy(
                             fontFamily = fonts.displayFlex,
                             fontWeight = FontWeight.Black,
-                            fontSize = if (h >= 100) 44.sp else 52.sp,
-                            lineHeight = if (h >= 100) 44.sp else 52.sp,
                         ),
                         color = primaryColor,
                     )
@@ -372,8 +390,6 @@ private fun StaggeredDurationHero(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = fonts.displayUnit,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            lineHeight = 20.sp,
                         ),
                         color = primaryColor.copy(alpha = 0.72f),
                         modifier = Modifier.padding(bottom = 6.dp, start = 2.dp, end = 10.dp),
@@ -381,11 +397,13 @@ private fun StaggeredDurationHero(
                     // Minutes numeral: Staggered intermediate displayFlexMedium upright
                     Text(
                         text = "$m",
-                        style = MaterialTheme.typography.displayMedium.copy(
+                        style = (if (h >= 100) {
+                            MaterialTheme.typography.headlineLarge
+                        } else {
+                            MaterialTheme.typography.displaySmall
+                        }).copy(
                             fontFamily = fonts.displayFlexMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = if (h >= 100) 34.sp else 38.sp,
-                            lineHeight = if (h >= 100) 34.sp else 38.sp,
                         ),
                         color = secondaryColor,
                     )
@@ -395,8 +413,6 @@ private fun StaggeredDurationHero(
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = fonts.displayUnit,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            lineHeight = 17.sp,
                         ),
                         color = secondaryColor.copy(alpha = 0.72f),
                         modifier = Modifier.padding(bottom = 5.dp, start = 2.dp),
@@ -408,8 +424,6 @@ private fun StaggeredDurationHero(
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontFamily = fonts.displayFlex,
                             fontWeight = FontWeight.Black,
-                            fontSize = 52.sp,
-                            lineHeight = 52.sp,
                         ),
                         color = primaryColor,
                     )
@@ -418,8 +432,6 @@ private fun StaggeredDurationHero(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = fonts.displayUnit,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            lineHeight = 20.sp,
                         ),
                         color = primaryColor.copy(alpha = 0.72f),
                         modifier = Modifier.padding(bottom = 6.dp, start = 2.dp, end = 10.dp),
@@ -427,11 +439,9 @@ private fun StaggeredDurationHero(
                     if (s > 0) {
                         Text(
                             text = "$s",
-                            style = MaterialTheme.typography.displayMedium.copy(
+                            style = MaterialTheme.typography.displaySmall.copy(
                                 fontFamily = fonts.displayFlexMedium,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 38.sp,
-                                lineHeight = 38.sp,
                             ),
                             color = secondaryColor,
                         )
@@ -440,8 +450,6 @@ private fun StaggeredDurationHero(
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontFamily = fonts.displayUnit,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp,
-                                lineHeight = 17.sp,
                             ),
                             color = secondaryColor.copy(alpha = 0.72f),
                             modifier = Modifier.padding(bottom = 5.dp, start = 2.dp),
@@ -454,8 +462,6 @@ private fun StaggeredDurationHero(
                         style = MaterialTheme.typography.displayLarge.copy(
                             fontFamily = fonts.displayFlex,
                             fontWeight = FontWeight.Black,
-                            fontSize = 52.sp,
-                            lineHeight = 52.sp,
                         ),
                         color = primaryColor,
                     )
@@ -464,8 +470,6 @@ private fun StaggeredDurationHero(
                         style = MaterialTheme.typography.titleLarge.copy(
                             fontFamily = fonts.displayUnit,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            lineHeight = 20.sp,
                         ),
                         color = primaryColor.copy(alpha = 0.72f),
                         modifier = Modifier.padding(bottom = 6.dp, start = 2.dp),
@@ -503,7 +507,7 @@ private fun SessionsInsightCard(
     val avgPages = if (totals.totalSessions > 0) totals.totalPagesTurned / totals.totalSessions else 0
 
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         tonalElevation = 1.dp,
         modifier = modifier,
@@ -545,7 +549,7 @@ private fun SessionsInsightCard(
             if (avgSessionMs > 0L || avgPages > 0) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest,
                 ) {
                     Text(
@@ -597,12 +601,12 @@ private fun SessionRhythmSparkGraph(
     }
 
     val animProgress = remember { Animatable(if (expressiveMotion) 0f else 1f) }
-    LaunchedEffect(buckets) {
+    LaunchedEffect(buckets, expressiveMotion) {
         if (expressiveMotion) {
             animProgress.snapTo(0f)
             animProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(750, easing = FastOutSlowInEasing),
+                animationSpec = MoriMotion.defaultEffectsSpec(),
             )
         } else {
             animProgress.snapTo(1f)
@@ -748,7 +752,6 @@ private fun SessionRhythmSparkGraph(
                 Text(
                     text = dayName,
                     style = MaterialTheme.typography.labelSmall.copy(
-                        fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
                     ),
                     color = onSurfaceVariant.copy(alpha = 0.75f),
@@ -769,7 +772,7 @@ private fun ExpressiveStatCard(
     modifier: Modifier = Modifier,
 ) {
     Surface(
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
         color = containerColor,
         tonalElevation = 2.dp,
         modifier = modifier,
@@ -908,7 +911,7 @@ private fun StreakCard(
                         .size(32.dp)
                         .background(
                             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = MaterialTheme.shapes.small,
                         ),
                 ) {
                     Icon(
@@ -944,7 +947,9 @@ private fun HeroNumber(
     labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
 ) {
-    var heroSize by remember(value) { mutableStateOf(HeroMaxSize) }
+    val maxSize = MaterialTheme.typography.displayLarge.fontSize
+    val minSize = MaterialTheme.typography.headlineMedium.fontSize
+    var heroSize by remember(value, maxSize) { mutableStateOf(maxSize) }
     Column(
         horizontalAlignment = horizontalAlignment,
         modifier = modifier.fillMaxWidth(),
@@ -959,7 +964,7 @@ private fun HeroNumber(
             ),
             textAlign = if (horizontalAlignment == Alignment.CenterHorizontally) TextAlign.Center else TextAlign.Start,
             onTextLayout = { layout ->
-                if (layout.hasVisualOverflow && heroSize > HeroMinSize) {
+                if (layout.hasVisualOverflow && heroSize > minSize) {
                     heroSize *= 0.9f
                 }
             },
@@ -979,14 +984,13 @@ private fun HeroNumber(
     }
 }
 
-private val HeroMaxSize = 56.sp
-private val HeroMinSize = 28.sp
-
 @Composable
 private fun TopBookRow(
     book: TopBook,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = rememberMoriHaptics()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -994,6 +998,16 @@ private fun TopBookRow(
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button) {
+                        haptics(MoriHaptic.Select)
+                        onClick()
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .padding(8.dp),
     ) {
         MoriCoverArt(
