@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.6.0
+
+### Highlights
+
+**A cleaner library front page.** The "Now Reading" hero card is gone: the
+grid starts straight at your books, with no banner to scroll past. Resuming
+stays one tap away on the centred pill at the bottom.
+
+**Most-read books you can tap through.** On the Stats tab, tapping a
+most-read book jumps straight back into it instead of being a dead end.
+
+**Chrome that settles.** The bottom pill no longer dips for a beat when you
+return from the reader, and it no longer lifts when the search keyboard
+opens. Tab switches glide in the direction of travel, and the calm-motion
+preference is now honoured consistently — the floating search panel and the
+Stats activity chart respect it alongside everything else.
+
+**Snappier pages.** Region decoding reuses already-probed page dimensions
+instead of re-reading image headers and EXIF data on every zoomed decode,
+so deep-zoom and quick-scale pages land sooner.
+
+**One tactile button style everywhere.** Icon buttons across Library,
+Detail, Settings, and Licenses now come from the shared expressive
+components — the same generous touch targets and haptic tap on every
+screen, with onboarding's actions rebuilt on the same primary, tonal, and
+text buttons.
+
+Full history: https://github.com/ego1s1/mori/compare/v0.5.0...v0.6.0
+
 ## 0.5.0
 
 ### Highlights
