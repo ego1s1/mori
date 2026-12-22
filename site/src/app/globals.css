@@ -1,0 +1,282 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-funnel-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --font-heading: var(--font-funnel-display);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+}
+
+:root {
+  --background: #121017;
+  --foreground: #ece7f5;
+  --card: #1c1926;
+  --card-foreground: #ece7f5;
+  --popover: #211e2e;
+  --popover-foreground: #ece7f5;
+  --primary: #c9b8f5;
+  --primary-foreground: #1c1430;
+  --secondary: #262233;
+  --secondary-foreground: #ece7f5;
+  --muted: #262233;
+  --muted-foreground: #a79fc0;
+  --accent: #262233;
+  --accent-foreground: #ece7f5;
+  --destructive: #e0705a;
+  --border: rgba(236, 231, 245, 0.13);
+  --input: rgba(236, 231, 245, 0.17);
+  --ring: #c9b8f5;
+  --radius: 0.75rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  html {
+    scroll-padding-top: 0;
+    scroll-behavior: auto;
+    color-scheme: light;
+  }
+}
+
+/* Text selection in palette. */
+::selection {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Headings wrap evenly instead of orphaning one word. */
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+/* Serif display headings carry the page (Engraved, semibold). */
+.font-heading {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Ruled CSS ground (taste backgrounds.md), behind the phone screens. */
+.ground-ruled {
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 45px,
+    rgba(30, 46, 36, 0.07) 45px 46px
+  );
+}
+
+/* Taste layout system: one wrap, one section per screen. */
+.wrap {
+  width: min(100% - 160px, 1280px);
+  margin-inline: auto;
+}
+.screen {
+  height: calc(var(--h, 1) * 100svh);
+  padding: 120px 0 72px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.screen > .wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+@media (max-width: 639px) {
+  .wrap {
+    width: min(100% - 48px, 1280px);
+  }
+  .screen {
+    height: calc(var(--hm, var(--h, 1)) * 100svh);
+    padding: 96px 0 48px;
+  }
+}
+
+/* Hover layer (taste motion.md): lift 2px, photo zoom, button step/press. */
+@media (hover: hover) and (pointer: fine) {
+  .m-lift {
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+  .m-lift:hover {
+    transform: translateY(-2px);
+    border-color: rgba(46, 91, 62, 0.5);
+    box-shadow: 0 12px 32px rgba(30, 46, 36, 0.16);
+  }
+  .m-zoom img {
+    transition: transform 400ms ease;
+  }
+  .m-zoom:hover img {
+    transform: scale(1.03);
+    transition-duration: 600ms;
+  }
+}
+.m-press {
+  transition: transform 150ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .m-press:hover {
+    transform: translateY(-1px);
+  }
+}
+.m-press:active {
+  transform: translateY(1px) scale(0.985);
+}
+
+/* Link underline draw (taste motion.md). */
+.m-link {
+  position: relative;
+}
+.m-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 200ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .m-link:hover::after,
+  .m-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+}
+
+/* Tab panel entrance on switch (click motion, 200ms panel). */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+[data-slot="tabs-content"] {
+  animation: panel-in 200ms ease both;
+}
+
+/* Hero entrance (once on load). */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+[data-enter] > * {
+  animation: rise-in 700ms ease both;
+}
+[data-enter] > *:nth-child(2) {
+  animation-delay: 90ms;
+}
+[data-enter] > *:nth-child(3) {
+  animation-delay: 180ms;
+}
+[data-enter] > *:nth-child(4) {
+  animation-delay: 270ms;
+}
+
+/* Hero loop card: three result rows arrive in sequence, 4s cycle. */
+@keyframes loop-step {
+  0%, 18% {
+    opacity: 0.82;
+    transform: translateY(2px);
+  }
+  26%, 88% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  96%, 100% {
+    opacity: 0.82;
+  }
+}
+.loop-step-1 { animation: loop-step 4s ease infinite; animation-delay: 0s; }
+.loop-step-2 { animation: loop-step 4s ease infinite; animation-delay: 0.7s; }
+.loop-step-3 { animation: loop-step 4s ease infinite; animation-delay: 1.4s; }
+.loop-paused .loop-step-1,
+.loop-paused .loop-step-2,
+.loop-paused .loop-step-3 {
+  animation-play-state: paused;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Scrollbars in palette. Colours only, so scrollbar width and layout stay native. */
+html {
+  scrollbar-color: rgba(46, 91, 62, 0.35) var(--background);
+}
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    background: var(--background);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(46, 91, 62, 0.35);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(46, 91, 62, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-enter] > *,
+  .loop-step-1,
+  .loop-step-2,
+  .loop-step-3,
+  [data-slot="tabs-content"] {
+    animation: none;
+  }
+  .m-link::after {
+    transition: none;
+  }
+  .m-lift, .m-zoom img, .m-press {
+    transition: none;
+  }
+  .m-lift:hover,
+  .m-zoom:hover img,
+  .m-press:hover,
+  .m-press:active {
+    transform: none;
+  }
+}

@@ -42,3 +42,9 @@ scripts/build-apk.sh
 /.claude/
 /.gemini/
 /skills-lock.json
+
+# showcase site (site/)
+site/node_modules/
+site/.next/
+site/out/
+site/shots/
