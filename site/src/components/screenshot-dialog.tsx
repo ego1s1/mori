@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Image from "next/image";
 import { Maximize2 } from "lucide-react";
 import {
   Dialog,
@@ -10,21 +11,22 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-export function ScreenshotDialog({
-  title,
-  description,
-  imageSrc,
-  children,
-}: {
+export interface ScreenshotDialogProps {
   title: string;
   description: string;
   imageSrc: string;
+  /** Intrinsic pixel width of the screenshot file. */
+  width: number;
+  /** Intrinsic pixel height of the screenshot file. */
+  height: number;
   children: ReactNode;
-}) {
+}
+
+export function ScreenshotDialog({ title, description, imageSrc, width, height, children }: ScreenshotDialogProps) {
   return (
     <Dialog>
       <DialogTrigger
-        className="m-zoom m-lift group relative flex shrink-0 snap-start cursor-pointer rounded-[2rem] text-left"
+        className="m-zoom m-lift group relative flex w-fit shrink-0 cursor-pointer rounded-[2rem] text-left focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Open larger view: ${title}`}
       >
         {children}
@@ -44,12 +46,13 @@ export function ScreenshotDialog({
       <DialogContent className="max-h-[92svh] w-auto max-w-[92vw] overflow-hidden p-2 sm:max-w-md">
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <DialogDescription className="sr-only">{description}</DialogDescription>
-        <img
+        <Image
           src={imageSrc}
           alt={title}
-          width={440}
-          height={660}
-          className="max-h-[86svh] w-auto rounded-xl object-contain"
+          width={width}
+          height={height}
+          sizes="(max-width: 640px) 92vw, 448px"
+          className="h-auto max-h-[86svh] w-auto max-w-full rounded-xl object-contain"
         />
       </DialogContent>
     </Dialog>

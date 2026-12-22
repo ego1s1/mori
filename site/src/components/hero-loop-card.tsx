@@ -9,7 +9,9 @@ const STEPS = [
   "Open a comic from your shelf",
   "Progress saves itself, page by page",
   "Resume right where you stopped",
-];
+] as const;
+
+type ReadingStep = (typeof STEPS)[number];
 const STEP_MS = 1200;
 
 export function HeroLoopCard() {
@@ -17,6 +19,7 @@ export function HeroLoopCard() {
   const [paused, setPaused] = useState(false);
   const [still, setStill] = useState(false);
   const [round, setRound] = useState(0);
+  const activeStep: ReadingStep = STEPS[active];
 
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -36,7 +39,7 @@ export function HeroLoopCard() {
 
   return (
     <Card
-      className="w-[240px] bg-card shadow-[0_16px_40px_rgba(0,0,0,0.45)] ring-1 ring-black/50 sm:w-[280px]"
+      className="card w-[212px] bg-card shadow-[0_16px_40px_rgba(30,46,36,0.25)] ring-1 ring-foreground/20 sm:w-[280px]"
       onPointerEnter={(event) => {
         if (event.pointerType !== "mouse" || paused || still) return;
         setActive(0);
@@ -60,8 +63,9 @@ export function HeroLoopCard() {
           </button>
         </CardAction>
       </CardHeader>
-      <CardContent className="pb-4">
-        <ol className="space-y-2">
+      <CardContent className="pb-1 sm:pb-4">
+        <p className="text-sm leading-snug text-foreground sm:hidden">{activeStep}</p>
+        <ol className="hidden space-y-2 sm:block">
           {STEPS.map((step, index) => {
             const lit = still || index === active;
             return (
@@ -76,7 +80,7 @@ export function HeroLoopCard() {
                 <p
                   className={cn(
                     "text-sm leading-snug transition-[opacity,transform] duration-300 motion-reduce:transition-none",
-                    lit ? "translate-x-0 opacity-100" : "-translate-x-0.5 opacity-60",
+                    lit ? "translate-x-0 opacity-100" : "-translate-x-0.5 opacity-100",
                   )}
                 >
                   {step}
@@ -85,7 +89,7 @@ export function HeroLoopCard() {
             );
           })}
         </ol>
-        <div className="mt-3 flex gap-1" aria-hidden="true">
+        <div className="mt-3 hidden gap-1 sm:flex" aria-hidden="true">
           {STEPS.map((step, index) => (
             <span
               key={step}

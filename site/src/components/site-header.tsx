@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RELEASES_URL } from "@/lib/asset";
@@ -12,12 +12,26 @@ const LINKS = [
   { label: "Reader", href: "#reader" },
   { label: "Download", href: "#download" },
   { label: "Questions", href: "#questions" },
-];
+] as const;
+
+type HeaderLink = (typeof LINKS)[number];
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
-  const goTo = (href: string) => (event: React.MouseEvent) => {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      menuButtonRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
+  const goTo = (href: HeaderLink["href"] | "#top") => (event: React.MouseEvent) => {
     const id = href.slice(1);
     if (id && smoothScrollToId(id)) {
       event.preventDefault();
@@ -45,8 +59,9 @@ export function SiteHeader() {
           {LINKS.map((link) => (
             <a
               key={link.href}
-              href={link.href} onClick={goTo(link.href)}
-              className="m-link text-[15px] font-medium text-foreground/80 hover:text-foreground"
+              href={link.href}
+              onClick={goTo(link.href)}
+              className="m-link flex min-h-[44px] items-center text-[15px] font-medium text-foreground hover:text-foreground"
             >
               {link.label}
             </a>
@@ -61,11 +76,13 @@ export function SiteHeader() {
             Download
           </Button>
           <Button
+            ref={menuButtonRef}
             type="button"
             variant="outline"
             size="icon-lg"
             className="size-11 md:hidden"
             aria-expanded={open}
+            aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
             onClick={() => setOpen((v) => !v)}
           >
@@ -75,13 +92,13 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav className="border-t border-border md:hidden" aria-label="Sections">
+        <nav id="mobile-menu" className="border-t border-border md:hidden" aria-label="Sections">
           <div className="wrap flex flex-col py-2">
             {LINKS.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
-                onClick={(event) => { goTo(link.href)(event); setOpen(false); }}
+                onClick={goTo(link.href)}
                 className="flex h-14 items-center text-base font-medium"
               >
                 {link.label}

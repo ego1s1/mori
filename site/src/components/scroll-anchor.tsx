@@ -3,17 +3,14 @@
 import type { ReactNode } from "react";
 import { smoothScrollToId } from "@/lib/scroll";
 
-export function ScrollAnchor({
-  href,
-  className,
-  children,
-  onClick,
-}: {
+export interface ScrollAnchorProps {
   href: string;
   className?: string;
   children?: ReactNode;
   onClick?: () => void;
-}) {
+}
+
+export function ScrollAnchor({ href, className, children, onClick }: ScrollAnchorProps) {
   return (
     <a
       href={href}

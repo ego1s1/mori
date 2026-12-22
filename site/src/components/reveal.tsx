@@ -1,71 +1,21 @@
-"use client";
+import type { ReactNode } from "react";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
-
-/**
- * Scroll reveal in the popular-site style: content rises 18px and
- * fades in once when it enters the viewport. Progressive by design:
- * server render and no-JS show everything at rest, reduced motion
- * shows the finished state immediately. Transform and opacity only.
- */
-export function Reveal({
-  children,
-  className,
-  delay = 0,
-  id,
-}: {
+export interface RevealProps {
   children: ReactNode;
   className?: string;
+  /** Kept for call-site compatibility; content renders at rest, never gated on scroll. */
   delay?: number;
   id?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [mounted, setMounted] = useState(false);
-  const [entered, setEntered] = useState(false);
+}
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setMounted(true));
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const id = requestAnimationFrame(() => setEntered(true));
-      return () => {
-        cancelAnimationFrame(frame);
-        cancelAnimationFrame(id);
-      };
-    }
-    const el = ref.current;
-    if (!el) return () => cancelAnimationFrame(frame);
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setEntered(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.12, rootMargin: "0px 0px -6% 0px" },
-    );
-    observer.observe(el);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-    };
-  }, []);
-
-  const hidden = mounted && !entered;
-
+/**
+ * Plain section wrapper. Taste forbids scroll-reveal: every card, row and
+ * tile shows at rest, with or without script. The only entrance on the
+ * page is the hero's load animation (`data-enter` in globals.css).
+ */
+export function Reveal({ children, className, id }: RevealProps) {
   return (
-    <div
-      id={id}
-      ref={ref}
-      className={cn(
-        "transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-        className,
-      )}
-      style={{
-        transitionDelay: `${delay}ms`,
-        ...(hidden ? { opacity: 0, transform: "translateY(18px)" } : {}),
-      }}
-    >
+    <div id={id} className={className}>
       {children}
     </div>
   );

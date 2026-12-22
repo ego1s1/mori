@@ -18,8 +18,8 @@ export default function Home() {
         <TourSection />
         <DownloadSection />
         <QuestionsSection />
-        <SiteFooter />
       </main>
+      <SiteFooter />
     </>
   );
 }

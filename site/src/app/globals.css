@@ -2,6 +2,10 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+/* Light paper palette only: `dark:` variants apply under a .dark ancestor
+   (never set), never from the OS colour scheme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -31,25 +35,28 @@
   --radius-2xl: calc(var(--radius) * 1.8);
 }
 
+/* Warm paper / ink forest: cream ground, deep-green ink, one forest accent.
+   Contrast on cream: foreground 12.4:1, muted-foreground 6.2:1,
+   primary (cream on forest) 6.8:1, ring 6.8:1 — all AA. */
 :root {
-  --background: #121017;
-  --foreground: #ece7f5;
-  --card: #1c1926;
-  --card-foreground: #ece7f5;
-  --popover: #211e2e;
-  --popover-foreground: #ece7f5;
-  --primary: #c9b8f5;
-  --primary-foreground: #1c1430;
-  --secondary: #262233;
-  --secondary-foreground: #ece7f5;
-  --muted: #262233;
-  --muted-foreground: #a79fc0;
-  --accent: #262233;
-  --accent-foreground: #ece7f5;
-  --destructive: #e0705a;
-  --border: rgba(236, 231, 245, 0.13);
-  --input: rgba(236, 231, 245, 0.17);
-  --ring: #c9b8f5;
+  --background: #f4efe0;
+  --foreground: #1e2e24;
+  --card: #fdfaf0;
+  --card-foreground: #1e2e24;
+  --popover: #fdfaf0;
+  --popover-foreground: #1e2e24;
+  --primary: #2e5b3e;
+  --primary-foreground: #f4efe0;
+  --secondary: #e7dfca;
+  --secondary-foreground: #1e2e24;
+  --muted: #e7dfca;
+  --muted-foreground: #4a5d4f;
+  --accent: #e7dfca;
+  --accent-foreground: #1e2e24;
+  --destructive: #a93c26;
+  --border: rgba(30, 46, 36, 0.16);
+  --input: rgba(30, 46, 36, 0.2);
+  --ring: #2e5b3e;
   --radius: 0.75rem;
 }
 
@@ -94,17 +101,29 @@ h2 {
   );
 }
 
-/* Taste layout system: one wrap, one section per screen. */
+/* Taste layout system: one wrap, one section per screen.
+   Equal edges at every width: 24px gutters on a phone, 48px on a tablet,
+   80px from 1024 up; the column caps at 1280px. */
 .wrap {
-  width: min(100% - 160px, 1280px);
+  width: min(calc(100% - 3rem), 1280px);
   margin-inline: auto;
+}
+@media (min-width: 640px) {
+  .wrap {
+    width: min(calc(100% - 6rem), 1280px);
+  }
+}
+@media (min-width: 1024px) {
+  .wrap {
+    width: min(calc(100% - 10rem), 1280px);
+  }
 }
 .screen {
   height: calc(var(--h, 1) * 100svh);
   padding: 120px 0 72px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow-x: clip;
 }
 .screen > .wrap {
   flex: 1;
@@ -112,12 +131,17 @@ h2 {
   display: flex;
   flex-direction: column;
 }
-@media (max-width: 639px) {
-  .wrap {
-    width: min(100% - 48px, 1280px);
-  }
+/* Tablet and phone: the box grows past its screens rather than clipping
+   stacked content (slicing is worse than spill). --hm sets the phone size. */
+@media (max-width: 1023px) {
   .screen {
-    height: calc(var(--hm, var(--h, 1)) * 100svh);
+    height: auto;
+    min-height: calc(var(--h, 1) * 100svh);
+  }
+}
+@media (max-width: 639px) {
+  .screen {
+    min-height: calc(var(--hm, var(--h, 1)) * 100svh);
     padding: 96px 0 48px;
   }
 }
@@ -214,29 +238,6 @@ h2 {
   animation-delay: 270ms;
 }
 
-/* Hero loop card: three result rows arrive in sequence, 4s cycle. */
-@keyframes loop-step {
-  0%, 18% {
-    opacity: 0.82;
-    transform: translateY(2px);
-  }
-  26%, 88% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  96%, 100% {
-    opacity: 0.82;
-  }
-}
-.loop-step-1 { animation: loop-step 4s ease infinite; animation-delay: 0s; }
-.loop-step-2 { animation: loop-step 4s ease infinite; animation-delay: 0.7s; }
-.loop-step-3 { animation: loop-step 4s ease infinite; animation-delay: 1.4s; }
-.loop-paused .loop-step-1,
-.loop-paused .loop-step-2,
-.loop-paused .loop-step-3 {
-  animation-play-state: paused;
-}
-
 :focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
@@ -261,9 +262,6 @@ html {
 
 @media (prefers-reduced-motion: reduce) {
   [data-enter] > *,
-  .loop-step-1,
-  .loop-step-2,
-  .loop-step-3,
   [data-slot="tabs-content"] {
     animation: none;
   }

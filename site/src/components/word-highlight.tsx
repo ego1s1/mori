@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-export function WordHighlight({ text, strong }: { text: string; strong: string }) {
+export interface WordHighlightProps {
+  text: string;
+  strong: string;
+}
+
+export function WordHighlight({ text, strong }: WordHighlightProps) {
   const ref = useRef<HTMLParagraphElement>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const words = text.split(" ");
@@ -18,17 +23,24 @@ export function WordHighlight({ text, strong }: { text: string; strong: string }
     let eased: number | null = null;
     let frame = 0;
     let last = 0;
-    // Ease toward the scroll target so words light in a soft cascade instead of
-    // jumping a whole word per scroll tick. The 90ms time constant keeps it
-    // frame-rate independent and settles well under the 200ms colour transition.
+    // The cascade runs across the paragraph's own passage through the lower
+    // half of the viewport and finishes (target 1) before its top reaches
+    // the viewport centre, so at rest — parked in its tile, or scrolled past
+    // — every word is lit (taste moments.md: a scroll moment shows a
+    // finished state inside its own section). The old driver measured
+    // against the paragraph height alone, so the tail only lit once the
+    // paragraph had left the centre, and its settle check could freeze the
+    // easing mid-cascade with nobody rescheduling it.
+    const FULL_AT = 0.5; // viewport fraction where the cascade completes
+    const START_AT = 0.95; // viewport fraction where it begins
     const tick = (now: number) => {
       frame = 0;
       const dt = Math.min(now - last, 64);
       last = now;
       const rect = el.getBoundingClientRect();
       const vh = window.innerHeight;
-      const p = (vh * 0.5 - rect.top) / Math.max(rect.height, 1);
-      const target = Math.min(1, Math.max(0, p));
+      const span = (START_AT - FULL_AT) * vh;
+      const target = Math.min(1, Math.max(0, (START_AT * vh - rect.top) / Math.max(span, 1)));
       if (eased === null) eased = target;
       else eased += (target - eased) * (1 - Math.exp(-dt / 90));
       if (Math.abs(target - eased) < 0.002) eased = target;
@@ -57,14 +69,14 @@ export function WordHighlight({ text, strong }: { text: string; strong: string }
   return (
     <p
       ref={ref}
-      className="font-heading text-[26px] leading-[1.2] text-balance md:text-[64px] md:leading-[1.1]"
+      className="font-heading text-[32px] leading-[1.25] text-balance md:text-[clamp(48px,4.2vw,64px)] md:leading-[1.12]"
     >
       {words.map((word, i) => {
         const clean = word.replace(/[^A-Za-z ]/g, "");
         const isStrong = clean.toLowerCase() === strong.toLowerCase();
         return (
           <span
-            key={i}
+            key={`${word}-${i}`}
             className={cn(
               "transition-colors duration-200 motion-reduce:transition-none",
               i < lit
