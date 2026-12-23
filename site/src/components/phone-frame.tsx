@@ -19,22 +19,20 @@ export function PhoneFrame({ src, alt, width, height, className, style, priority
   return (
     <div
       className={cn(
-        "rounded-[2rem] bg-[#17211a] p-2 shadow-[0_24px_48px_rgba(30,46,36,0.28)] ring-1 ring-foreground/15",
+        "overflow-hidden rounded-[1.75rem] bg-card ring-1 ring-foreground/10",
         className,
       )}
       style={{ aspectRatio: `${width} / ${height}`, ...style }}
     >
-      <div className="h-full w-full overflow-hidden rounded-[1.6rem]">
-        <Image
-          src={src}
-          alt={alt}
-          width={width}
-          height={height}
-          priority={priority}
-          sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 348px"
-          className="h-full w-full object-contain"
-        />
-      </div>
+      <Image
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        priority={priority}
+        sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 348px"
+        className="block h-full w-full object-cover"
+      />
     </div>
   );
 }

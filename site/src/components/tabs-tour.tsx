@@ -16,19 +16,18 @@ import { PhoneFrame } from "@/components/phone-frame";
 import { asset } from "@/lib/asset";
 
 /**
- * Phone size per panel: width-driven on mobile (section grows), then
- * height-driven so the frame follows its screenshot ratio — the panel
- * cannot letterbox or crop, and at desktop all three panels share one
- * height. The appear frame is width-driven (see FRAME_SQUARE_*).
- * md heights keep each frame inside the 5-column panel at 768px.
+ * Phone size per panel: the frame is width-driven (FRAME_MD / FRAME_LG)
+ * and its height follows the screenshot ratio via aspect-ratio, so the
+ * panel cannot letterbox or crop; at desktop all three panels share one
+ * height at lg.
+ *
+ * Stats panel uses the Reading settings capture: senpai's fresh Stats
+ * captures show the pre-fix 0 pages-turned, and the old ASO stats crop
+ * was a mock ("Segments read", "estimated") the app never shipped.
+ * Recapture Stats after the pages-turned fix and swap back.
  */
 const FRAME_MD = "w-[min(58vw,212px)] md:w-auto";
 const FRAME_LG = "lg:h-[320px] xl:h-[428px]";
-// The short appear shot is nearly square: at md it is width-driven (a fixed
-// height would outgrow the panel column and paint a letterbox void). At lg
-// its height is the width-driven one (407px wide -> 428 tall at the ratio).
-const FRAME_SQUARE_MD = "md:h-auto md:w-[228px]";
-const FRAME_SQUARE_LG = "lg:h-auto lg:w-[min(100%-8px,407px)] xl:h-auto";
 
 const PANELS = [
   {
@@ -41,11 +40,11 @@ const PANELS = [
       { Icon: Flame, title: "Day streaks", detail: "Longest streak, kept on device." },
       { Icon: BookOpen, title: "Most-read books", detail: "Tap one to read it again." },
     ],
-    img: "/screenshots/stats.jpg",
-    width: 928,
-    height: 1465,
+    img: "/screenshots/reading.jpg",
+    width: 912,
+    height: 1818,
     frameHeight: "md:h-[318px]",
-    alt: "Stats screen with 12h 40m reading time, 86 segments read, 14 books finished and a 7-day activity chart",
+    alt: "Reader with the reading settings sheet open: reading direction, page fit, crop margins and tap zones over a comic page",
   },
   {
     value: "themes",
@@ -57,12 +56,11 @@ const PANELS = [
       { Icon: Sun, title: "Reader brightness", detail: "Set independently of the system." },
       { Icon: SlidersHorizontal, title: "Display filters", detail: "None, grayscale, sepia, e-ink." },
     ],
-    img: "/screenshots/appear.jpg",
-    width: 928,
-    height: 974,
-    frameHeight: FRAME_SQUARE_MD,
-    frameHeightLg: FRAME_SQUARE_LG,
-    alt: "Appearance settings with colour theme swatches, brightness slider, display filter chips and expressive motion toggle",
+    img: "/screenshots/appearance.jpg",
+    width: 912,
+    height: 1768,
+    frameHeight: "md:h-[318px]",
+    alt: "Appearance settings with System theme mode, dynamic colour, haptic feedback, AMOLED black, Expressive motion and Dynamic, Mori and Ocean colour themes",
   },
   {
     value: "interface",
@@ -75,8 +73,8 @@ const PANELS = [
       { Icon: BookOpen, title: "Phone to tablet", detail: "Layouts adapt to the screen." },
     ],
     img: "/screenshots/library.jpg",
-    width: 928,
-    height: 1520,
+    width: 912,
+    height: 1798,
     frameHeight: "md:h-[318px]",
     alt: "Mori library with covers, search, filter pills and the floating navigation pill",
   },
@@ -152,7 +150,7 @@ export function TabsTour() {
               alt={panel.alt}
               width={panel.width}
               height={panel.height}
-              className={`${FRAME_MD} ${panel.frameHeight} ${"frameHeightLg" in panel ? panel.frameHeightLg : FRAME_LG}`}
+              className={`${FRAME_MD} ${panel.frameHeight} ${FRAME_LG}`}
             />
           </div>
         </TabsContent>

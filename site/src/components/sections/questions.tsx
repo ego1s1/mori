@@ -39,13 +39,14 @@ type Question = (typeof QUESTIONS)[number];
 /**
  * Reader phone width. The wrapper div is the sized box (the dialog trigger
  * stretches to its parent, so sizing lives here, as in screens.tsx); the
- * frame follows the 928x1310 ratio from this width, no letterbox void.
+ * frame follows the 912x1798 (real capture) ratio from this width, no
+ * letterbox void.
  */
 const READER_WIDTH_CLASS =
   "w-[min(62vw,240px)] md:w-[min(240px,calc(100%-8px))] lg:w-[270px] xl:w-[333px]";
 
-const READER_WIDTH = 928;
-const READER_HEIGHT = 1310;
+const READER_WIDTH = 912;
+const READER_HEIGHT = 1798;
 
 export function QuestionsSection() {
   return (
@@ -92,14 +93,14 @@ export function QuestionsSection() {
             <div className={READER_WIDTH_CLASS}>
             <ScreenshotDialog
               title="Reader screen"
-              description="Comic page with a 1 / 24 page indicator in the reader"
+              description="Comic page in the reader, page 5 of 21"
               imageSrc={asset("/screenshots/reader.jpg")}
               width={READER_WIDTH}
               height={READER_HEIGHT}
             >
               <PhoneFrame
                 src={asset("/screenshots/reader.jpg")}
-                alt="Comic page with a 1 / 24 page indicator in the reader"
+                alt="Comic page in the reader, page 5 of 21"
                 width={READER_WIDTH}
                 height={READER_HEIGHT}
                 className="w-full"

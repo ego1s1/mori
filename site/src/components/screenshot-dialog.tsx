@@ -26,13 +26,13 @@ export function ScreenshotDialog({ title, description, imageSrc, width, height, 
   return (
     <Dialog>
       <DialogTrigger
-        className="m-zoom m-lift group relative flex w-fit shrink-0 cursor-pointer rounded-[2rem] text-left focus-visible:ring-2 focus-visible:ring-ring"
+        className="m-zoom m-lift group relative flex w-fit shrink-0 cursor-pointer rounded-[1.75rem] text-left focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={`Open larger view: ${title}`}
       >
         {children}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-b-[2rem] bg-gradient-to-t from-black/40 to-transparent opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-b-[1.75rem] bg-gradient-to-t from-black/40 to-transparent opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none"
         />
         <span
           aria-hidden="true"

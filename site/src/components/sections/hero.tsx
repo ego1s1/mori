@@ -73,9 +73,9 @@ export function HeroSection() {
             />
             <Image
               src={asset("/screenshots/reader.jpg")}
-              alt="Two-panel night comic page with a 1 / 24 page indicator"
-              width={928}
-              height={1310}
+              alt="Comic page in the reader, page 5 of 21"
+              width={912}
+              height={1798}
               priority
               sizes="(max-width: 1023px) 100vw, 40vw"
               className="absolute inset-0 h-full w-full object-cover object-[72%_38%] max-lg:object-[72%_55%]"

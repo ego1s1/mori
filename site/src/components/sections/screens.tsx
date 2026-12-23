@@ -4,43 +4,54 @@ import { asset } from "@/lib/asset";
 import { screenStyle } from "@/lib/screen-style";
 import { Reveal } from "@/components/reveal";
 
+/**
+ * Real app screenshots (source: senpai's phone captures, trimmed of the
+ * system status bar / home indicator by the site prep task). Pages is
+ * the reader's page-thumbnail sheet. Detail (old ASO crop of a screen no
+ * longer shipped) is retired — See PLAN.md.
+ */
 const SCREENS = [
   {
-    title: "Library with comic covers, search and filter pills",
-    description: "Mori library with covers, search and status filters",
+    title: "Library",
+    description: "Mori library with comic covers, search, filter pills and the floating navigation pill",
     img: "/screenshots/library.jpg",
-    width: 928,
-    height: 1520,
+    width: 912,
+    height: 1798,
   },
   {
-    title: "Comic page with a 1 / 24 page indicator",
-    description: "Two-panel night comic page in the reader",
+    title: "Reader",
+    description: "Comic page in the reader, page 5 of 21, with page navigation and reader tools",
     img: "/screenshots/reader.jpg",
-    width: 928,
-    height: 1310,
+    width: 912,
+    height: 1798,
   },
   {
-    title: "Book details with progress and a continue-reading button",
-    description: "Book details: 68% read, continue reading, chapter list",
-    img: "/screenshots/detail.jpg",
-    width: 928,
-    height: 1119,
+    title: "Pages",
+    description: "Pages sheet with page thumbnails, page 5 of 21 selected",
+    img: "/screenshots/pages.jpg",
+    width: 912,
+    height: 1818,
   },
 ] as const;
 
 type Screen = (typeof SCREENS)[number];
 
-export function ScreensSection() {
+export interface ScreensSectionProps {
+  /** Override the section heading. */
+  heading?: string;
+}
+
+export function ScreensSection({ heading = "Library, reader and pages screens" }: ScreensSectionProps) {
   return (
     <section id="screens" className="screen" style={screenStyle({ h: 1, hm: 2 })}>
       <div className="wrap">
         <Reveal className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between lg:gap-12">
           <h2 className="font-heading text-[28px] leading-tight md:text-[48px] lg:shrink-0">
-            Library, reader and details screens
+            {heading}
           </h2>
           <p className="max-w-[52ch] text-base leading-relaxed text-foreground lg:max-w-[38ch] lg:pb-1 lg:text-right">
-            The shelf, the reading screen and book details, rendered from the
-            app&rsquo;s ASO set.
+            The shelf, the reading screen and the page picker, captured from
+            the running app.
           </p>
         </Reveal>
         <div className="ground-ruled mt-6 grid min-h-0 flex-1 grid-cols-1 items-start justify-items-center gap-6 py-2 sm:grid-cols-3 sm:gap-6 lg:mt-8">
