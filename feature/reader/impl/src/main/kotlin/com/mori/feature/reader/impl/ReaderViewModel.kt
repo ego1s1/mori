@@ -148,6 +148,17 @@ internal class ReaderViewModel @Inject constructor(
     private var sessionPagesTurned = 0
 
     /**
+     * Last page the pager actually settled on, in the expanded domain
+     * [ReaderAction.PageChanged] reports. Null until the first settle, so
+     * the opening page never counts as a turn. Programmatic moves
+     * ([moveBy]/[moveTo], volume keys, seeks) write [navigation]
+     * synchronously but must NOT touch this: counting against navigation
+     * would compare the settled page to its own target and never fire,
+     * which kept Stats "Pages turned" pinned at 0.
+     */
+    private var lastSettledPage: Int? = null
+
+    /**
      * Flushes the last progress write even as the scope dies. The job is
      * cancelled once the flush lands (or immediately when nothing is
      * pending) so closing the reader never leaks a scope per session.
@@ -351,12 +362,15 @@ internal class ReaderViewModel @Inject constructor(
                 // enqueue saves for books the reader has rejected.
                 val ready = uiState.value as? ReaderUiState.Ready ?: return
                 val clamped = action.index.coerceIn(0, ready.pageCount - 1)
-                // Count settled turns (null navigation is the initial
-                // settle, not a turn; programmatic moves already wrote
-                // navigation synchronously, so they never double-count).
-                if (navigation.value != null && clamped != navigation.value) {
+                // Count settled turns against the last settled page, never
+                // the programmatic target: taps/seeks already wrote
+                // navigation, so comparing here would never fire. The
+                // initial settle (null lastSettledPage) counts 0, and a
+                // repeat settle on the same page counts 0.
+                if (lastSettledPage != null && clamped != lastSettledPage) {
                     sessionPagesTurned++
                 }
+                lastSettledPage = clamped
                 setNavigation(clamped)
                 // Swiping to a new page dismisses chrome, like a page turn —
                 // but never from under an open sheet.

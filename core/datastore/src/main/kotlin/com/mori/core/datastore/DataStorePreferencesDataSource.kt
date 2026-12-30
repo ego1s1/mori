@@ -143,6 +143,23 @@ internal class DataStorePreferencesDataSource @Inject constructor(
         dataStore.edit { it[APP_LOCK_ENABLED] = enabled }
     }
 
+    override val checkForUpdatesOnLaunch: Flow<Boolean> =
+        dataStore.data.map { it[CHECK_FOR_UPDATES_ON_LAUNCH] ?: true }.distinctUntilChanged()
+
+    override suspend fun setCheckForUpdatesOnLaunch(enabled: Boolean) {
+        dataStore.edit { it[CHECK_FOR_UPDATES_ON_LAUNCH] = enabled }
+    }
+
+    override val lastPromptedUpdateVersion: Flow<String?> =
+        dataStore.data.map { it[LAST_PROMPTED_UPDATE_VERSION] }.distinctUntilChanged()
+
+    override suspend fun setLastPromptedUpdateVersion(version: String?) {
+        dataStore.edit {
+            if (version == null) it.remove(LAST_PROMPTED_UPDATE_VERSION)
+            else it[LAST_PROMPTED_UPDATE_VERSION] = version
+        }
+    }
+
     private suspend fun migrateLegacyTreeUriIfNeeded() {
         val legacy = dataStore.data.first()[SOURCE_TREE_URI] ?: return
         dataStore.updateData { prefs ->
@@ -287,5 +304,7 @@ internal class DataStorePreferencesDataSource @Inject constructor(
         val LIBRARY_GRID_COLUMNS = intPreferencesKey("library_grid_columns")
         val READER_OVERVIEW_SEEN = booleanPreferencesKey("reader_overview_seen")
         val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val CHECK_FOR_UPDATES_ON_LAUNCH = booleanPreferencesKey("check_for_updates_on_launch")
+        val LAST_PROMPTED_UPDATE_VERSION = stringPreferencesKey("last_prompted_update_version")
     }
 }

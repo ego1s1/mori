@@ -18,4 +18,9 @@
     <string name="applock_no_secure_lock">This device has no biometric or PIN set up.</string>
     <string name="applock_locked_out">Too many attempts — wait a moment, then tap Unlock to try again.</string>
     <string name="applock_turn_off">Turn lock off</string>
+    <string name="update_available_title">Update available</string>
+    <string name="update_available_body">Mori %1$s is ready. You\'re on %2$s.</string>
+    <string name="update_download">Download APK</string>
+    <string name="update_view_release">View release</string>
+    <string name="update_later">Later</string>
 </resources>

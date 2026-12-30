@@ -82,4 +82,18 @@ class FakePreferencesDataSource(
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         appLockFlow.value = enabled
     }
+
+    private val checkForUpdatesFlow = MutableStateFlow(true)
+    override val checkForUpdatesOnLaunch: Flow<Boolean> = checkForUpdatesFlow.asStateFlow()
+
+    override suspend fun setCheckForUpdatesOnLaunch(enabled: Boolean) {
+        checkForUpdatesFlow.value = enabled
+    }
+
+    private val lastPromptedUpdateFlow = MutableStateFlow<String?>(null)
+    override val lastPromptedUpdateVersion: Flow<String?> = lastPromptedUpdateFlow.asStateFlow()
+
+    override suspend fun setLastPromptedUpdateVersion(version: String?) {
+        lastPromptedUpdateFlow.value = version
+    }
 }

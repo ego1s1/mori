@@ -28,6 +28,19 @@ Fast, beautiful comics on your phone or tablet. No account, no ads, no tracking.
 
 **Truly native UI.** Jetpack Compose with Material 3 Expressive: dynamic wallpaper color, AMOLED black, calm-motion support, predictive-back transitions, haptic feedback, and layouts that adapt from phones to tablets and foldables.
 
+## Screenshots
+
+<div align="center">
+
+| | | |
+| --- | --- | --- |
+| <img src="docs/showcase/library.jpg" alt="Mori library screen: a two-column grid of comic covers with a search field, filter chips (All, In progress, Unread, Favorites), and a floating bottom navigation bar" width="300"> | <img src="docs/showcase/reader.jpg" alt="Mori reader screen: a comic page with a back button and bookmark button in the header, and page controls showing page 5 of 21 below the page" width="300"> | <img src="docs/showcase/appearance.jpg" alt="Mori Appearance settings: System, Light, and Dark theme options, Dynamic color, Haptic feedback, and AMOLED black toggles, Motion choices, and color theme previews" width="300"> |
+| Library | Reader | Appearance |
+
+</div>
+
+Sample library content is the author's own device library.
+
 ## Supported formats
 
 | Format | Extensions |

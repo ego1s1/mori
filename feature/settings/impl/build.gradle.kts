@@ -14,6 +14,7 @@ group = "com.mori.feature.settings.impl"
 
 android {
     namespace = "com.mori.feature.settings.impl"
+
 }
 
 dependencies {

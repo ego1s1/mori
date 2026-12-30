@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mori.core.data.ComicsRepository
+import com.mori.core.data.UpdateCheckResult
+import com.mori.core.data.UpdateChecker
 import com.mori.core.datastore.MoriPreferencesDataSource
 import com.mori.core.model.LibraryQuery
 import com.mori.core.model.MotionStyle
@@ -31,9 +33,20 @@ import javax.inject.Inject
 internal class SettingsViewModel @Inject constructor(
     private val preferences: MoriPreferencesDataSource,
     private val repository: ComicsRepository,
+    private val updateChecker: UpdateChecker,
 ) : ViewModel() {
+
+    /**
+     * Installed version name, supplied by the settings route (which already
+     * receives it from :app for the About card). Empty until then; an
+     * unparseable version simply yields no update prompt.
+     */
+    @Volatile
+    var appVersion: String = ""
     private val storageRefresh = MutableStateFlow(0)
     private val storageInfo = MutableStateFlow<StorageUsage?>(null)
+    private val updateChecking = MutableStateFlow(false)
+    private val updateAvailable = MutableStateFlow<UpdatePrompt?>(null)
 
     private val _events = MutableSharedFlow<SettingsEvent>()
     val events: SharedFlow<SettingsEvent> = _events.asSharedFlow()
@@ -67,7 +80,23 @@ internal class SettingsViewModel @Inject constructor(
         groupDialog,
         storageFoldersState,
         ::toUiState,
-    ).stateIn(
+    ).let { base ->
+        combine(
+            base,
+            preferences.checkForUpdatesOnLaunch,
+            updateChecking,
+            updateAvailable,
+        ) { ready, checkOnLaunch, checking, prompt ->
+            when (ready) {
+                SettingsUiState.Loading -> ready
+                is SettingsUiState.Ready -> ready.copy(
+                    checkForUpdatesOnLaunch = checkOnLaunch,
+                    updateChecking = checking,
+                    updateAvailable = prompt,
+                )
+            }
+        }
+    }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState.Loading,
@@ -174,6 +203,11 @@ internal class SettingsViewModel @Inject constructor(
             is SettingsAction.RenameGroup -> renameGroup(action.groupId, action.name)
             is SettingsAction.OpenDeleteGroup -> groupDialog.value = GroupDialog.Delete(action.groupId, action.name)
             is SettingsAction.ConfirmDeleteGroup -> deleteGroup(action.groupId)
+            SettingsAction.CheckForUpdates -> checkForUpdates(manual = true)
+            is SettingsAction.SetCheckForUpdatesOnLaunch -> viewModelScope.launch {
+                preferences.setCheckForUpdatesOnLaunch(action.enabled)
+            }
+            SettingsAction.DismissUpdatePrompt -> updateAvailable.value = null
         }
     }
 
@@ -279,6 +313,36 @@ internal class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val current = preferences.appLockEnabled.first()
             preferences.setAppLockEnabled(!current)
+        }
+    }
+
+    /** Manual check from About. Silent on success unless already up to date. */
+    private fun checkForUpdates(manual: Boolean) {
+        if (updateChecking.value) return
+        viewModelScope.launch {
+            updateChecking.value = true
+            try {
+                when (val result = updateChecker.check(appVersion)) {
+                    is UpdateCheckResult.Available -> {
+                        val release = result.release
+                        updateAvailable.value = UpdatePrompt(
+                            version = release.version,
+                            htmlUrl = release.htmlUrl,
+                            apkUrl = release.apkUrl,
+                            currentVersion = appVersion,
+                        )
+                        preferences.setLastPromptedUpdateVersion(release.version)
+                    }
+                    UpdateCheckResult.UpToDate -> {
+                        if (manual) _events.emit(SettingsEvent.UpdateUpToDate)
+                    }
+                    UpdateCheckResult.Failed -> {
+                        if (manual) _events.emit(SettingsEvent.UpdateCheckFailed)
+                    }
+                }
+            } finally {
+                updateChecking.value = false
+            }
         }
     }
 }

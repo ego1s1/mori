@@ -34,9 +34,19 @@ interface MoriPreferencesDataSource {
     /** App lock (biometric/device credential gate) enabled. */
     val appLockEnabled: Flow<Boolean>
 
+    /** Check for a newer release on launch (default on; manual check ignores it). */
+    val checkForUpdatesOnLaunch: Flow<Boolean>
+
+    /** Version the update prompt was last shown for; prompts re-arm only for a newer one. */
+    val lastPromptedUpdateVersion: Flow<String?>
+
     suspend fun setOnboardingCompleted(completed: Boolean)
 
     suspend fun setAppLockEnabled(enabled: Boolean)
+
+    suspend fun setCheckForUpdatesOnLaunch(enabled: Boolean)
+
+    suspend fun setLastPromptedUpdateVersion(version: String?)
 
     suspend fun addSourceTreeUri(uri: String)
 

@@ -148,6 +148,9 @@ private fun SettingsRouteContent(
     appVersion: String,
     viewModel: SettingsViewModel,
 ) {
+    // The route owns the installed version (handed down from :app); the
+    // ViewModel only reads it when a manual check runs.
+    LaunchedEffect(appVersion) { viewModel.appVersion = appVersion }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsScreen(
         uiState = uiState,
@@ -172,19 +175,23 @@ internal fun SettingsScreen(
 ) {
     val clearedMessage = stringResource(R.string.settings_cache_cleared)
     val failedMessage = stringResource(R.string.settings_cache_failed)
+    val upToDateMessage = stringResource(R.string.settings_update_up_to_date, appVersion)
+    val updateFailedMessage = stringResource(R.string.settings_update_check_failed)
     val haptics = rememberMoriHaptics()
     LaunchedEffect(events) {
         events?.collect { event ->
             when (event) {
-                SettingsEvent.CacheCleared -> haptics(MoriHaptic.Confirm)
-                SettingsEvent.CacheClearFailed -> haptics(MoriHaptic.Reject)
+                SettingsEvent.CacheCleared -> {
+                    haptics(MoriHaptic.Confirm)
+                    snackbarHost.showSnackbar(clearedMessage)
+                }
+                SettingsEvent.CacheClearFailed -> {
+                    haptics(MoriHaptic.Reject)
+                    snackbarHost.showSnackbar(failedMessage)
+                }
+                SettingsEvent.UpdateUpToDate -> snackbarHost.showSnackbar(upToDateMessage)
+                SettingsEvent.UpdateCheckFailed -> snackbarHost.showSnackbar(updateFailedMessage)
             }
-            snackbarHost.showSnackbar(
-                when (event) {
-                    SettingsEvent.CacheCleared -> clearedMessage
-                    SettingsEvent.CacheClearFailed -> failedMessage
-                },
-            )
         }
     }
     Surface(modifier = modifier.fillMaxSize()) {
@@ -201,6 +208,9 @@ internal fun SettingsScreen(
                 groupDialog = uiState.groupDialog,
                 sourceFolders = uiState.sourceFolders,
                 removeFolderUri = uiState.removeFolderUri,
+                checkForUpdatesOnLaunch = uiState.checkForUpdatesOnLaunch,
+                updateChecking = uiState.updateChecking,
+                updateAvailable = uiState.updateAvailable,
                 onAction = onAction,
                 onLicensesClick = onLicensesClick,
                 appVersion = appVersion,
@@ -238,6 +248,9 @@ internal fun SettingsContent(
     groupDialog: GroupDialog? = null,
     sourceFolders: List<SourceFolder> = emptyList(),
     removeFolderUri: String? = null,
+    checkForUpdatesOnLaunch: Boolean = true,
+    updateChecking: Boolean = false,
+    updateAvailable: UpdatePrompt? = null,
     onAction: (SettingsAction) -> Unit,
     onLicensesClick: () -> Unit = {},
     appVersion: String = "",
@@ -317,6 +330,10 @@ internal fun SettingsContent(
                     )
                     SettingsCategory.ABOUT -> AboutSection(
                         appVersion = appVersion,
+                        checkForUpdatesOnLaunch = checkForUpdatesOnLaunch,
+                        updateChecking = updateChecking,
+                        updateAvailable = updateAvailable,
+                        onAction = onAction,
                         onLicensesClick = onLicensesClick,
                     )
                 }
@@ -1123,6 +1140,10 @@ private fun PrivacySection(
 @Composable
 private fun AboutSection(
     appVersion: String,
+    checkForUpdatesOnLaunch: Boolean = true,
+    updateChecking: Boolean = false,
+    updateAvailable: UpdatePrompt? = null,
+    onAction: (SettingsAction) -> Unit = {},
     onLicensesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1360,6 +1381,41 @@ private fun AboutSection(
             )
         }
 
+        RevealRow(visible = revealed > 3) {
+            MoriSettingRow(
+                title = stringResource(
+                    if (updateChecking) R.string.settings_update_checking
+                    else R.string.settings_update_check_title,
+                ),
+                subtitle = stringResource(R.string.settings_update_check_subtitle),
+                icon = MoriIcons.NewReleases,
+                minHeight = 56.dp,
+                onClick = {
+                    if (!updateChecking) {
+                        haptics(MoriHaptic.Select)
+                        onAction(SettingsAction.CheckForUpdates)
+                    }
+                },
+                trailing = {
+                    Icon(
+                        imageVector = MoriIcons.Forward,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
+
+        RevealRow(visible = revealed > 3) {
+            MoriSettingSwitch(
+                title = stringResource(R.string.settings_update_check_on_launch_title),
+                subtitle = stringResource(R.string.settings_update_check_on_launch_subtitle),
+                checked = checkForUpdatesOnLaunch,
+                onCheckedChange = { onAction(SettingsAction.SetCheckForUpdatesOnLaunch(it)) },
+                icon = MoriIcons.Refresh,
+            )
+        }
+
         RevealRow(visible = revealed > 4) {
             MoriSettingRow(
                 title = stringResource(R.string.settings_about_privacy),
@@ -1400,6 +1456,53 @@ private fun AboutSection(
                 },
             )
         }
+    }
+    updateAvailable?.let { prompt ->
+        MoriAlertDialog(
+            onDismissRequest = { onAction(SettingsAction.DismissUpdatePrompt) },
+            icon = MoriIcons.NewReleases,
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_update_available_title),
+                    style = MoriEmphasized.headlineSmall.copy(
+                        fontFamily = LocalAppFonts.current.displaySoft,
+                        fontWeight = FontWeight.Black,
+                    ),
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(
+                        R.string.settings_update_available_body,
+                        prompt.version,
+                        prompt.currentVersion,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            confirmButton = {
+                MoriTonalButton(
+                    onClick = {
+                        haptics(MoriHaptic.Select)
+                        context.openUrl(prompt.apkUrl ?: prompt.htmlUrl)
+                        onAction(SettingsAction.DismissUpdatePrompt)
+                    },
+                ) {
+                    Text(
+                        stringResource(
+                            if (prompt.apkUrl != null) R.string.settings_update_download
+                            else R.string.settings_update_view_release,
+                        ),
+                    )
+                }
+            },
+            dismissButton = {
+                MoriTextButton(onClick = { onAction(SettingsAction.DismissUpdatePrompt) }) {
+                    Text(stringResource(R.string.settings_dialog_cancel))
+                }
+            },
+        )
     }
     if (privacyOpen) {
         MoriAlertDialog(

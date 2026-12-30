@@ -166,6 +166,10 @@ fun MoriApp(
                     }
                 }
             }
+            // Launch update prompt lives inside the gate: while locked the
+            // gate swaps this content for the lock screen, so the dialog can
+            // never compose over the biometric prompt.
+            UpdatePromptHost(viewModel = viewModel)
             } // AppLockGate
         }
     }

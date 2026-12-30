@@ -21,6 +21,14 @@ data class SourceFolder(
     val bookCount: Int,
 )
 
+/** A newer release found by the update check; shown as a dialog. */
+data class UpdatePrompt(
+    val version: String,
+    val htmlUrl: String,
+    val apkUrl: String?,
+    val currentVersion: String,
+)
+
 sealed interface SettingsUiState {
     data object Loading : SettingsUiState
 
@@ -35,6 +43,9 @@ sealed interface SettingsUiState {
         val groupDialog: GroupDialog? = null,
         val sourceFolders: List<SourceFolder> = emptyList(),
         val removeFolderUri: String? = null,
+        val checkForUpdatesOnLaunch: Boolean = true,
+        val updateChecking: Boolean = false,
+        val updateAvailable: UpdatePrompt? = null,
     ) : SettingsUiState
 }
 
@@ -114,6 +125,12 @@ sealed interface SettingsAction {
 
     data class CreateGroup(val name: String) : SettingsAction
 
+    data object CheckForUpdates : SettingsAction
+
+    data class SetCheckForUpdatesOnLaunch(val enabled: Boolean) : SettingsAction
+
+    data object DismissUpdatePrompt : SettingsAction
+
     data class OpenRenameGroup(val groupId: Long, val name: String) : SettingsAction
 
     data class RenameGroup(val groupId: Long, val name: String) : SettingsAction
@@ -137,4 +154,8 @@ sealed interface SettingsEvent {
     data object CacheCleared : SettingsEvent
 
     data object CacheClearFailed : SettingsEvent
+
+    data object UpdateUpToDate : SettingsEvent
+
+    data object UpdateCheckFailed : SettingsEvent
 }
