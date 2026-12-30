@@ -2,6 +2,7 @@ package com.mori.feature.reader.impl
 
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.mori.core.model.ComicError
@@ -176,6 +177,87 @@ class ReaderViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(listOf("c" to 5), repository.progressSaves)
+    }
+
+    /**
+     * Regression: tap-zone/volume turns write navigation synchronously, so by
+     * the time the pager settles on the new page the old guard
+     * (`clamped != navigation`) saw nothing to count and Stats stayed at 0.
+     * The settled page (not the programmatic target) decides, so this turn
+     * must land exactly once in the recorded session.
+     */
+    @Test
+    fun programmaticNextPageCountsOnceWhenSettled() = runTest {
+        val repository = FakeComicsRepository(mapOf("c" to FakeComicsRepository.comic("c")))
+        val viewModel = viewModel(repository = repository)
+        viewModel.uiState.test {
+            awaitReady()
+            // Initial settle of the opening page is not a turn.
+            viewModel.onAction(ReaderAction.PageChanged(0))
+            viewModel.onAction(ReaderAction.NextPage)
+            awaitReadyWhere { it.pageIndex == 1 }
+            // Pager settles on the tapped-to page: exactly one turn.
+            viewModel.onAction(ReaderAction.PageChanged(1))
+            // A repeated settle on the same page must not recount.
+            viewModel.onAction(ReaderAction.PageChanged(1))
+            dispatcherRule.testDispatcher.scheduler.advanceTimeBy(600)
+            cancelAndIgnoreRemainingEvents()
+        }
+        val session = closeReaderAndAwaitSession(viewModel, repository)
+        assertEquals("c", session.comicId)
+        assertEquals(1, session.pagesTurned)
+    }
+
+    @Test
+    fun programmaticSeekCountsOnceWhenSettled() = runTest {
+        val repository = FakeComicsRepository(mapOf("c" to FakeComicsRepository.comic("c")))
+        val viewModel = viewModel(repository = repository)
+        viewModel.uiState.test {
+            awaitReady()
+            viewModel.onAction(ReaderAction.PageChanged(0))
+            viewModel.onAction(ReaderAction.SeekPage(4))
+            awaitReadyWhere { it.pageIndex == 4 }
+            viewModel.onAction(ReaderAction.PageChanged(4))
+            dispatcherRule.testDispatcher.scheduler.advanceTimeBy(600)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(1, closeReaderAndAwaitSession(viewModel, repository).pagesTurned)
+    }
+
+    @Test
+    fun settledSwipeCountsOnceAndRepeatSettleDoesNotRecount() = runTest {
+        val repository = FakeComicsRepository(mapOf("c" to FakeComicsRepository.comic("c")))
+        val viewModel = viewModel(repository = repository)
+        viewModel.uiState.test {
+            awaitReady()
+            viewModel.onAction(ReaderAction.PageChanged(0))
+            viewModel.onAction(ReaderAction.PageChanged(3))
+            viewModel.onAction(ReaderAction.PageChanged(3))
+            dispatcherRule.testDispatcher.scheduler.advanceTimeBy(600)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(1, closeReaderAndAwaitSession(viewModel, repository).pagesTurned)
+    }
+
+    /**
+     * Closes the reader the way the framework does ([ViewModelStore.clear]
+     * calls `onCleared`, which records the session on the IO flush scope),
+     * then waits — bounded, on real time — for that async record to land in
+     * the fake. IO threads run outside the test scheduler, hence the poll.
+     */
+    private fun closeReaderAndAwaitSession(
+        viewModel: ReaderViewModel,
+        repository: FakeComicsRepository,
+    ): FakeComicsRepository.SessionRecord {
+        val store = ViewModelStore()
+        store.put("reader", viewModel)
+        store.clear()
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (repository.sessions.isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(10)
+        }
+        assertEquals(1, repository.sessions.size)
+        return repository.sessions.single()
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.mori.app
 
 import app.cash.turbine.test
+import com.mori.core.data.UpdateChecker
 import com.mori.core.model.MotionStyle
 import com.mori.core.model.ThemeMode
 import com.mori.core.model.ThemePreferences
@@ -32,7 +33,7 @@ class MoriAppViewModelTest {
             initialTheme = ThemePreferences(mode = ThemeMode.DARK),
             initialMotion = MotionStyle.CALM,
         )
-        val viewModel = MoriAppViewModel(preferences)
+        val viewModel = MoriAppViewModel(preferences, UpdateChecker())
 
         // StateFlow conflates: the splash-gate null may never be observed,
         // but the persisted values always arrive.
@@ -50,7 +51,7 @@ class MoriAppViewModelTest {
     @Test
     fun setAppLockEnabledWritesThrough() = runTest {
         val preferences = FakePreferencesDataSource()
-        val viewModel = MoriAppViewModel(preferences)
+        val viewModel = MoriAppViewModel(preferences, UpdateChecker())
 
         viewModel.appLockEnabled.test {
             assertEquals(false, awaitItem())

@@ -2,6 +2,7 @@ package com.mori.feature.settings.impl
 
 import android.net.Uri
 import app.cash.turbine.test
+import com.mori.core.data.UpdateChecker
 import com.mori.core.model.ColorSchemeChoice
 import com.mori.core.model.DisplayFilter
 import com.mori.core.model.MotionStyle
@@ -31,7 +32,7 @@ class SettingsViewModelTest {
 
     @Test
     fun emitsCurrentPreferences() = runTest {
-        val viewModel = SettingsViewModel(FakePreferencesDataSource(), FakeComicsRepository())
+        val viewModel = SettingsViewModel(FakePreferencesDataSource(), FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             val state = awaitItem()
             assertTrue(state is SettingsUiState.Ready)
@@ -41,7 +42,7 @@ class SettingsViewModelTest {
     @Test
     fun themeActionsPersist() = runTest {
         val preferences = FakePreferencesDataSource()
-        val viewModel = SettingsViewModel(preferences, FakeComicsRepository())
+        val viewModel = SettingsViewModel(preferences, FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             awaitItem() // initial (Loading or first Ready)
             viewModel.onAction(SettingsAction.SetThemeMode(ThemeMode.DARK))
@@ -56,7 +57,7 @@ class SettingsViewModelTest {
 
     @Test
     fun readerActionsPersist() = runTest {        val preferences = FakePreferencesDataSource()
-        val viewModel = SettingsViewModel(preferences, FakeComicsRepository())
+        val viewModel = SettingsViewModel(preferences, FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             awaitAs<SettingsUiState.Ready>()
             viewModel.onAction(SettingsAction.SetDirection(ReadingDirection.RIGHT_TO_LEFT))
@@ -77,7 +78,7 @@ class SettingsViewModelTest {
     @Test
     fun toggleIncognitoPersists() = runTest {
         val preferences = FakePreferencesDataSource()
-        val viewModel = SettingsViewModel(preferences, FakeComicsRepository())
+        val viewModel = SettingsViewModel(preferences, FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             awaitAs<SettingsUiState.Ready>()
             viewModel.onAction(SettingsAction.ToggleIncognito)
@@ -90,7 +91,7 @@ class SettingsViewModelTest {
     @Test
     fun toggleAppLockPersists() = runTest {
         val preferences = FakePreferencesDataSource()
-        val viewModel = SettingsViewModel(preferences, FakeComicsRepository())
+        val viewModel = SettingsViewModel(preferences, FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             val initial = awaitAs<SettingsUiState.Ready>()
             assertEquals(false, initial.appLock)
@@ -104,7 +105,7 @@ class SettingsViewModelTest {
     @Test
     fun displayFilterActionsPersist() = runTest {
         val preferences = FakePreferencesDataSource()
-        val viewModel = SettingsViewModel(preferences, FakeComicsRepository())
+        val viewModel = SettingsViewModel(preferences, FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             awaitAs<SettingsUiState.Ready>()
             viewModel.onAction(SettingsAction.SetDisplayBrightness(-0.5f))
@@ -130,7 +131,7 @@ class SettingsViewModelTest {
     @Test
     fun readerDisplayTogglesPersist() = runTest {
         val preferences = FakePreferencesDataSource()
-        val viewModel = SettingsViewModel(preferences, FakeComicsRepository())
+        val viewModel = SettingsViewModel(preferences, FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             awaitAs<SettingsUiState.Ready>()
             viewModel.onAction(SettingsAction.ToggleCropMargins)
@@ -147,7 +148,7 @@ class SettingsViewModelTest {
     @Test
     fun motionActionPersists() = runTest {
         val preferences = FakePreferencesDataSource()
-        val viewModel = SettingsViewModel(preferences, FakeComicsRepository())
+        val viewModel = SettingsViewModel(preferences, FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             assertEquals(MotionStyle.EXPRESSIVE, awaitAs<SettingsUiState.Ready>().motion)
             viewModel.onAction(SettingsAction.SetMotionStyle(MotionStyle.CALM))
@@ -159,7 +160,7 @@ class SettingsViewModelTest {
     @Test
     fun colorSchemeActionPersistsAndDisablesDynamic() = runTest {
         val preferences = FakePreferencesDataSource()
-        val viewModel = SettingsViewModel(preferences, FakeComicsRepository())
+        val viewModel = SettingsViewModel(preferences, FakeComicsRepository(), UpdateChecker())
         viewModel.uiState.test {
             val initial = awaitAs<SettingsUiState.Ready>()
             assertEquals(true, initial.theme.dynamicColor)
@@ -176,7 +177,7 @@ class SettingsViewModelTest {
     fun storageUsageLoadsOnStart() = runTest {
         val repository = FakeComicsRepository()
         repository.usage = StorageUsage(comicCount = 3, libraryBytes = 1_000_000L, coversBytes = 50_000L)
-        val viewModel = SettingsViewModel(FakePreferencesDataSource(), repository)
+        val viewModel = SettingsViewModel(FakePreferencesDataSource(), repository, UpdateChecker())
         viewModel.uiState.test {
             val settled = awaitAs<SettingsUiState.Ready> { it.storage != null }
             assertEquals(3, settled.storage?.comicCount)
@@ -187,7 +188,7 @@ class SettingsViewModelTest {
     fun clearThumbnailCacheRefreshesUsage() = runTest {
         val repository = FakeComicsRepository()
         repository.usage = StorageUsage(comicCount = 3, libraryBytes = 1_000_000L, coversBytes = 50_000L)
-        val viewModel = SettingsViewModel(FakePreferencesDataSource(), repository)
+        val viewModel = SettingsViewModel(FakePreferencesDataSource(), repository, UpdateChecker())
         viewModel.uiState.test {
             awaitAs<SettingsUiState.Ready> { it.storage != null }
             viewModel.onAction(SettingsAction.ClearThumbnailCache)
@@ -199,7 +200,7 @@ class SettingsViewModelTest {
 
     @Test
     fun clearThumbnailCacheEmitsSnackbarEvent() = runTest {
-        val viewModel = SettingsViewModel(FakePreferencesDataSource(), FakeComicsRepository())
+        val viewModel = SettingsViewModel(FakePreferencesDataSource(), FakeComicsRepository(), UpdateChecker())
         viewModel.events.test {
             viewModel.onAction(SettingsAction.ClearThumbnailCache)
             assertEquals(SettingsEvent.CacheCleared, awaitItem())
@@ -210,7 +211,7 @@ class SettingsViewModelTest {
     @Test
     fun groupsCreateRenameAndDelete() = runTest {
         val repository = FakeComicsRepository()
-        val viewModel = SettingsViewModel(FakePreferencesDataSource(), repository)
+        val viewModel = SettingsViewModel(FakePreferencesDataSource(), repository, UpdateChecker())
         viewModel.uiState.test {
             assertEquals(true, awaitAs<SettingsUiState.Ready>().groups.isEmpty())
             viewModel.onAction(SettingsAction.OpenCreateGroup)
@@ -246,7 +247,7 @@ class SettingsViewModelTest {
         val comic1 = FakeComicsRepository.comic("c1").copy(sourcePath = "content://tree/comics/book1.cbz")
         val comic2 = FakeComicsRepository.comic("c2").copy(sourcePath = "content://tree/comics/book2.cbz")
         val repository = FakeComicsRepository(listOf(comic1, comic2))
-        val viewModel = SettingsViewModel(preferences, repository)
+        val viewModel = SettingsViewModel(preferences, repository, UpdateChecker())
 
         viewModel.uiState.test {
             val ready = awaitAs<SettingsUiState.Ready> { it.sourceFolders.isNotEmpty() }
@@ -261,7 +262,7 @@ class SettingsViewModelTest {
     fun addSourceTreePersistsAndReindexes() = runTest {
         val preferences = FakePreferencesDataSource()
         val repository = FakeComicsRepository()
-        val viewModel = SettingsViewModel(preferences, repository)
+        val viewModel = SettingsViewModel(preferences, repository, UpdateChecker())
 
         viewModel.uiState.test {
             awaitItem()
@@ -283,7 +284,7 @@ class SettingsViewModelTest {
         preferences.addSourceTreeUri(folderUri)
         val comic = FakeComicsRepository.comic("c1").copy(id = "$folderUri/book1.cbz", sourcePath = "$folderUri/book1.cbz")
         val repository = FakeComicsRepository(listOf(comic))
-        val viewModel = SettingsViewModel(preferences, repository)
+        val viewModel = SettingsViewModel(preferences, repository, UpdateChecker())
 
         viewModel.uiState.test {
             awaitAs<SettingsUiState.Ready> { it.sourceFolders.isNotEmpty() }
@@ -320,7 +321,7 @@ class SettingsViewModelTest {
         preferences.addSourceTreeUri(oldUri)
         val comic = FakeComicsRepository.comic("c1").copy(id = "$oldUri/book1.cbz", sourcePath = "$oldUri/book1.cbz")
         val repository = FakeComicsRepository(listOf(comic))
-        val viewModel = SettingsViewModel(preferences, repository)
+        val viewModel = SettingsViewModel(preferences, repository, UpdateChecker())
 
         viewModel.uiState.test {
             awaitAs<SettingsUiState.Ready> { it.sourceFolders.isNotEmpty() }
