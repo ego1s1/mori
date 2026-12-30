@@ -1,6 +1,5 @@
 package com.mori.core.designsystem
 
-import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 
@@ -13,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
  * heights, and tracking are inherited verbatim from the baseline role, so an
  * emphasized twin only changes weight and family.
  */
-private val base = Typography()
+private val base = MoriTypography
 
 private fun TextStyle.emphasized(weight: FontWeight = FontWeight.Bold) =
     copy(fontFamily = HeadingFlex, fontWeight = weight)

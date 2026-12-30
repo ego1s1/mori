@@ -307,7 +307,7 @@ private fun ReaderContent(
     // Auto-hide chrome after a moment of stillness, but never mid-scrub.
     if (state.chromeVisible && !state.settingsOpen && !state.overviewOpen && !scrubbing && !chromeScrubHeld) {
         LaunchedEffect(state.chromeVisible, state.pageIndex, chromeInteractionEpoch) {
-            delay(CHROME_AUTO_HIDE_MS)
+            delay(MoriMotion.ChromeAutoHideMs)
             onAction(ReaderAction.HideChrome)
         }
     }
@@ -1185,8 +1185,6 @@ private fun ReaderScreenPreview() {
         )
     }
 }
-
-private const val CHROME_AUTO_HIDE_MS = 5000L
 
 /** Delay before hiding system bars after chrome settles (show stays instant). */
 private const val CHROME_SETTLE_DELAY_MS = 120L

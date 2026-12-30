@@ -25,10 +25,10 @@ fun MoriSheet(
     modifier: Modifier = Modifier,
     skipPartiallyExpanded: Boolean = false,
     /**
-     * Pins the sheet to this fraction of the screen height and hands dragging
-     * to the content instead of the sheet. Without it the sheet can be dragged
-     * to full screen, which turns a settings list into a page-sized panel and
-     * competes with the list for the same gesture.
+     * Pins the sheet to this fraction of the screen height while keeping
+     * swipe-to-dismiss active. Skipping partial expansion ensures only Hidden
+     * and the pinned height exist, so upward drags scroll the content and
+     * downward drags at scroll position 0 dismiss the sheet via nested scroll.
      */
     pinnedHeightFraction: Float? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -36,12 +36,12 @@ fun MoriSheet(
     val pinned = pinnedHeightFraction != null
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        // A pinned sheet has no expanded state to move to, so partial expansion
-        // is irrelevant; skipping it avoids a hidden intermediate stop.
+        // A pinned sheet has no taller expanded state to move to; skipping
+        // partial expansion leaves only Hidden and the pinned height.
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = skipPartiallyExpanded || pinned),
-        // With sheet dragging off, every drag inside the sheet belongs to the
-        // scroller underneath, so the whole surface is a scroll target.
-        sheetGesturesEnabled = !pinned,
+        // Keep sheet gestures enabled so Material 3's nested scroll lets the
+        // inner list scroll first and dismisses on downward drag at the top.
+        sheetGesturesEnabled = true,
         modifier = modifier,
         shape = MaterialTheme.shapes.topSheet,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,

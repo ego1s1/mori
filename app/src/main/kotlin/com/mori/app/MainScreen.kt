@@ -258,9 +258,9 @@ internal fun MainScreen(
                                 val forward = targetState > initialState
                                 val sign = if (forward) 1 else -1
                                 (fadeIn(animationSpec = MoriMotion.tabEnterSpec()) +
-                                    slideInHorizontally(animationSpec = MoriMotion.tabEnterSpec()) { sign * it / 4 }) togetherWith
+                                    slideInHorizontally(animationSpec = MoriMotion.tabEnterSpec()) { sign * it / 12 }) togetherWith
                                     (fadeOut(animationSpec = MoriMotion.tabExitSpec()) +
-                                        slideOutHorizontally(animationSpec = MoriMotion.tabExitSpec()) { -sign * it / 4 })
+                                        slideOutHorizontally(animationSpec = MoriMotion.tabExitSpec()) { -sign * it / 12 })
                             }
                         },
                         label = "mainTabs",

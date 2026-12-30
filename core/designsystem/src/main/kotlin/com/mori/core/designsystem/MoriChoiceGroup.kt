@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,12 +32,8 @@ data class MoriChoiceOption(
     val icon: ImageVector? = null,
 )
 
-private val OuterCorner = 20.dp
-private val InnerCorner = 8.dp
-
 /**
- * Expressive single-choice group: connected morphing [ToggleButton] pills in
- * the "Going / Maybe" language of the reference work — 56dp targets, icon +
+ * Expressive single-choice group: [ToggleButton] pills — 56dp targets, icon +
  * label content, Flex-emphasized selected label. Selection semantics stay on
  * tags, not pixels.
  *
@@ -69,34 +63,14 @@ fun MoriChoiceGroup(
     ) {
         options.forEachIndexed { index, option ->
             val selected = index == selectedIndex
-            // Connected-pill morphing: bold outer corners, tight inner joins.
-            val pill = when {
-                options.size == 1 -> CircleShape
-                index == 0 -> RoundedCornerShape(
-                    topStart = OuterCorner,
-                    bottomStart = OuterCorner,
-                    topEnd = InnerCorner,
-                    bottomEnd = InnerCorner,
-                )
-                index == options.size - 1 -> RoundedCornerShape(
-                    topStart = InnerCorner,
-                    bottomStart = InnerCorner,
-                    topEnd = OuterCorner,
-                    bottomEnd = OuterCorner,
-                )
-                else -> RoundedCornerShape(InnerCorner)
-            }
             ToggleButton(
                 checked = selected,
                 onCheckedChange = {
                     haptics(MoriHaptic.Select)
                     onSelect(index)
                 },
-                shapes = ToggleButtonDefaults.shapes(pill, pill, pill),
-                contentPadding = PaddingValues(
-                    horizontal = if (fillWidth) 10.dp else 16.dp,
-                    vertical = 10.dp,
-                ),
+                shapes = ToggleButtonDefaults.shapes(CircleShape, CircleShape, CircleShape),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                 modifier = Modifier
                     .then(if (fillWidth) Modifier.weight(1f) else Modifier)
                     .testTag(testTagFor(option.label))
@@ -110,7 +84,6 @@ fun MoriChoiceGroup(
                         Icon(
                             imageVector = option.icon,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp),
                         )
                     }
                     Text(
@@ -134,7 +107,7 @@ fun MoriChoiceGroup(
  * Expressive single-choice pills for open-ended option counts (shelves,
  * tags): same [ToggleButton] language as [MoriChoiceGroup], but wrapping in
  * a [FlowRow] instead of squeezing into one weighted row. Haptics and
- * selected-label emphasis match the connected group.
+ * selected-label emphasis match [MoriChoiceGroup].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -160,7 +133,6 @@ fun MoriFilterPills(
                     onSelect(index)
                 },
                 shapes = ToggleButtonDefaults.shapes(CircleShape, CircleShape, CircleShape),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag(testTagFor(index))

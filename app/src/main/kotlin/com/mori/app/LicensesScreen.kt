@@ -34,6 +34,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -180,6 +182,7 @@ private fun LicensesRouteContent(
                 Text(
                     text = current.name.ifBlank { current.uniqueId },
                     style = MoriEmphasized.titleLarge,
+                    modifier = Modifier.semantics { heading() },
                 )
                 val sub = listOfNotNull(
                     current.artifactVersion,
@@ -198,7 +201,9 @@ private fun LicensesRouteContent(
                     Text(
                         text = license.name.ifBlank { license.spdxId.orEmpty() },
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(top = 16.dp),
+                        modifier = Modifier
+                            .padding(top = 16.dp)
+                            .semantics { heading() },
                     )
                     Text(
                         text = license.content?.takeIf { it.isNotBlank() }

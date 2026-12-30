@@ -352,7 +352,7 @@ private fun LibraryContent(
         val floatElevation by animateDpAsState(
             targetValue = if (searchFloating) 6.dp else 0.dp,
             animationSpec = if (expressiveMotion) {
-                MoriMotion.defaultEffectsSpec()
+                MoriMotion.defaultSpatialSpec()
             } else {
                 MoriMotion.calmFade()
             },

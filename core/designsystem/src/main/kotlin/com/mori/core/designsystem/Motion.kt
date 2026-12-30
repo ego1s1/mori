@@ -31,18 +31,18 @@ import com.mori.core.model.MotionStyle
  *
  * | Use                              | Duration | Easing / spec        | Token            |
  * |----------------------------------|----------|----------------------|------------------|
- * | Screen enter                     | 400ms    | EmphasizedDecelerate | screenEnterSpec  |
- * | Screen exit                      | 200ms    | EmphasizedAccelerate | screenExitSpec   |
- * | Tab travel glide (retargetable)  | 450/300ms| EmphasizedDec/Acc    | tabEnter/ExitSpec|
+ * | Screen enter                     | 220ms    | EmphasizedDecelerate | screenEnterSpec  |
+ * | Screen exit                      | 140ms    | EmphasizedAccelerate | screenExitSpec   |
+ * | Tab travel glide (retargetable)  | 200/140ms| EmphasizedDec/Acc    | tabEnter/ExitSpec|
  * | Step fade-through                | spring   | spatial + effects    | FADE_THROUGH     |
  * | Content arrival fades            | spring   | effects              | FADE             |
  * | Page-turn glide                  | 180ms    | EmphasizedDecelerate | pageTurnSpec     |
- * | Double-tap zoom glide            | 500ms    | EaseInOutQuad        | zoomStateSpec  |
- * | Pan fling glide                  | 500ms    | EaseOutQuad          | flingSpec        |
+ * | Double-tap zoom glide            | 300ms    | EaseInOutQuad        | zoomStateSpec  |
+ * | Pan fling glide                  | 360ms    | EaseOutQuad          | flingSpec        |
  * | Edge pan hop                     | 180ms    | EmphasizedDecelerate | pageTurnSpec     |
  * | Calm fallback (any fade)         | 200ms    | Emphasized           | calmFade         |
- * | Reader open/close fades          | 180/150ms| EmphasizedDec/Acc    | readerEnter/Exit |
- * | Cover launch morph               | 650ms    | EmphasizedDecelerate | coverMorphTransform |
+ * | Reader open/close fades          | 140/110ms| EmphasizedDec/Acc    | readerEnter/Exit |
+ * | Cover launch morph               | 240ms    | EmphasizedDecelerate | coverMorphTransform |
  *
  * Tab travel deliberately uses fixed-time tweens instead of the FADE_THROUGH
  * spring: rapid tab hops retarget cleanly mid-flight, matching the pager

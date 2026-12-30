@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.mori.core.designsystem.LocalExpressiveMotionEnabled
 import com.mori.core.designsystem.MoriHaptic
 import com.mori.core.designsystem.MoriIcons
@@ -184,7 +185,8 @@ private fun NavDestination(
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.bodyLarge,
+                        fontSize = 16.sp,
+                        lineHeight = 24.sp,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Clip,
